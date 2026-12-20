@@ -65,6 +65,7 @@
     .period-locked-note { color:var(--green);font-size:11px;font-weight:750; }
     .week-inline-stats { display:flex;flex-wrap:wrap;gap:6px;margin-top:7px; }
     .week-inline-stat { display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#edf2f7;color:#334155;font-size:11px;font-weight:750; }
+    .week-inline-stat.over-limit { background:var(--red-bg);color:var(--red); }
     .week-summary-group > summary { align-items:flex-start;flex-wrap:wrap; }
     .week-summary-main { display:flex;flex-direction:column;gap:3px;flex:1;min-width:190px; }
     .week-summary-stats { display:flex;flex-wrap:wrap;gap:7px; }
@@ -202,7 +203,10 @@
       .summary-grid { grid-template-columns:1fr 1fr;gap:8px; }
       .summary-card { padding:12px; }
       .summary-card .value { font-size:18px; }
-      .amp-summary-right { max-width:130px; }
+      .amp-summary-right { max-width:100%;width:100%;justify-content:flex-start; }
+      .amp-summary-right .pill { white-space:normal;text-align:center; }
+      .rest-item { align-items:flex-start;flex-direction:column; }
+      .rest-item .pill { white-space:normal; }
       .bulletin-grid { grid-template-columns:1fr 1fr; }
     }
     @media print {
@@ -271,7 +275,7 @@
       </div>
       <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
     </div>
-    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu.</div>
+    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu. La conduite journalière est suivie à 9 h, avec 10 h au maximum deux fois par semaine. Une alerte rouge apparaît si l'amplitude dépasse 15 h (seuil de surveillance ; le maximum applicable dépend aussi du repos pris).</div>
     <div id="amplitudeList" class="amplitude-list"></div>
   </section>
 
@@ -304,7 +308,7 @@
       <div class="section-head">
         <div>
           <h3>Repos entre les amplitudes</h3>
-          <div class="muted">Un repos journalier de 9 h à moins de 11 h est réduit. Un repos hebdomadaire de 24 h à moins de 45 h est réduit.</div>
+          <div class="muted">Repos journalier normal : 11 h, ou fractionné en 3 h continues dans l'amplitude + 9 h. Repos réduit : 9 h à moins de 11 h sans fractionnement. Les réductions de repos hebdomadaire sont suivies jusqu'à leur compensation dans le délai de trois semaines.</div>
         </div>
       </div>
       <div id="restList" class="rest-list"></div>
@@ -490,6 +494,11 @@
     const h = Math.floor(mins/60), m = mins%60;
     return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
   };
+  const durationClock = mins => {
+    mins = Math.max(0, Math.round(Number(mins)||0));
+    const h = Math.floor(mins/60), m = mins%60;
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+  };
   const timeText = ts => {
     const d = new Date(ts);
     return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
@@ -588,22 +597,161 @@
   function sortedAmplitudes() {
     return [...state.amplitudes].sort((a,b)=>dateTime(a.date,a.startTime)-dateTime(b.date,b.startTime));
   }
+  function amplitudeMinutes(calc) {
+    return Math.max(0,Math.round((calc.endTs-calc.startTs)/60000));
+  }
+  function splitRestMinutes(calc) {
+    return Math.max(0,...calc.rows.map(row=>row.rest>=180?row.rest:0));
+  }
   function intervalInfo(sorted,index) {
     if (index<=0) return null;
     const prev=calcAmplitude(sorted[index-1]), curr=calcAmplitude(sorted[index]);
     const mins=Math.round((curr.startTs-prev.endTs)/60000);
+    const splitBreak=splitRestMinutes(prev);
     if (mins<0) return {type:"chevauchement",mins,status:"red",label:"Chevauchement",description:"La nouvelle amplitude commence avant la fin de la précédente."};
     if (mins>=24*60) {
       const missing=Math.max(0,45*60-mins);
       return mins>=45*60
-        ? {type:"hebdo",mins,status:"green",label:"Repos hebdomadaire normal",description:"45 h ou plus."}
-        : {type:"hebdo",mins,status:"yellow",label:"Repos hebdomadaire réduit",missing,statusText:`Réduit : ${durationText(missing)} à compenser`,description:`Il manque ${durationText(missing)} pour atteindre 45 h. Cette compensation doit être prise en bloc avant la fin de la troisième semaine.`};
+        ? {type:"hebdo",mins,displayMins:mins,status:"green",label:"Repos hebdomadaire normal",description:"45 h ou plus."}
+        : {type:"hebdo",mins,displayMins:mins,status:"yellow",label:"Repos hebdomadaire réduit",missing,statusText:`Réduit : ${durationText(missing)} à compenser`,description:`Il manque ${durationText(missing)} pour atteindre 45 h. La compensation doit être prise en bloc avant la fin de la troisième semaine suivant celle du repos réduit.`};
     }
-    if (mins>=11*60) return {type:"journalier",mins,status:"green",label:"Repos journalier normal",description:"11 h ou plus."};
-    if (mins>=9*60) return {type:"journalier",mins,status:"orange",label:"Repos journalier réduit",description:"Entre 9 h et moins de 11 h."};
-    return {type:"journalier",mins,status:"red",label:"Repos journalier insuffisant",description:"Moins de 9 h."};
+    if (splitBreak>=180 && mins>=9*60) {
+      const total=mins+splitBreak;
+      return {type:"journalier",mins,displayMins:total,splitBreak,status:"green",label:"Repos journalier normal fractionné",description:`Pause continue de ${durationText(splitBreak)} dans l'amplitude + ${durationText(mins)} entre les amplitudes = ${durationText(total)} de repos (première période d'au moins 3 h, seconde d'au moins 9 h).`};
+    }
+    if (mins>=11*60) return {type:"journalier",mins,displayMins:mins,status:"green",label:"Repos journalier normal",description:"11 h ou plus."};
+    if (mins>=9*60) return {type:"journalier",mins,displayMins:mins,status:"orange",label:"Repos journalier réduit",description:"Entre 9 h et moins de 11 h, sans première période continue de 3 h dans l'amplitude."};
+    return {type:"journalier",mins,displayMins:mins,status:"red",label:"Repos journalier insuffisant",description:"Moins de 9 h."};
   }
   function pillClass(status) { return status==="green"?"green":status==="orange"?"orange":status==="red"?"red":status==="yellow"?"yellow":"neutral"; }
+
+  function computeDailyDrivingMap(sorted) {
+    const periods=[];
+    let active=null, previousEnd=null;
+    sorted.forEach(amp=>{
+      const calc=calcAmplitude(amp);
+      if(active && previousEnd!==null && calc.startTs-previousEnd>=9*60*60000){
+        periods.push(active);active=null;
+      }
+      if(!active)active={startDate:amp.date,weekKey:weekStart(amp.date),driveMinutes:0,ampIds:[]};
+      active.driveMinutes+=calc.drive;
+      active.ampIds.push(amp.id);
+      previousEnd=calc.endTs;
+    });
+    if(active)periods.push(active);
+    const extensionsByWeek={};
+    const byAmp=new Map();
+    periods.forEach((period,periodIndex)=>{
+      const usesExtension=period.driveMinutes>9*60;
+      const extensionOrdinal=usesExtension?(extensionsByWeek[period.weekKey]=(extensionsByWeek[period.weekKey]||0)+1):0;
+      const overTen=period.driveMinutes>10*60;
+      const tooManyExtensions=usesExtension&&extensionOrdinal>2;
+      let message="",status="";
+      if(overTen){message=`Dépassement conduite journalière · ${durationText(period.driveMinutes)}`;status="red";}
+      else if(tooManyExtensions){message=`Dépassement conduite journalière · ${durationText(period.driveMinutes)} (3e extension)`;status="red";}
+      else if(usesExtension){message=`Extension 10 h · ${extensionOrdinal}/2 cette semaine`;status="orange";}
+      period.extensionOrdinal=extensionOrdinal;
+      period.usesExtension=usesExtension;
+      period.overLimit=overTen||tooManyExtensions;
+      period.message=message;
+      period.status=status;
+      period.periodIndex=periodIndex;
+      period.ampIds.forEach((id,index)=>byAmp.set(id,{...period,showBadge:index===period.ampIds.length-1}));
+    });
+    return {periods,byAmp,extensionsByWeek};
+  }
+
+  function buildRestIntervals(sorted) {
+    const intervals=[];
+    for(let i=1;i<sorted.length;i++){
+      const previous=sorted[i-1],current=sorted[i];
+      const previousCalc=calcAmplitude(previous),currentCalc=calcAmplitude(current);
+      const mins=Math.round((currentCalc.startTs-previousCalc.endTs)/60000);
+      intervals.push({
+        info:intervalInfo(sorted,i),previous,current,previousCalc,currentCalc,mins,
+        startTs:previousCalc.endTs,endTs:currentCalc.startTs,splitBreak:splitRestMinutes(previousCalc),index:i
+      });
+    }
+    return intervals;
+  }
+
+  function applyWeeklyRestCompensations(intervals) {
+    const debts=[];
+    const now=Date.now();
+    intervals.forEach(item=>{
+      const info=item.info;
+      if(!info||item.mins<0)return;
+      if(info.type==="hebdo"&&item.mins>=24*60&&item.mins<45*60){
+        const weekKey=weekStart(localDate(item.startTs));
+        const dueDate=addDays(weekKey,27);
+        const debt={item,missingMinutes:45*60-item.mins,dueDate,dueEndTs:dateTime(addDays(dueDate,1),"00:00"),compensatedAt:null};
+        debts.push(debt);item.debt=debt;
+      }
+
+      // Seul le surplus d'un repos normal, pris en bloc, peut servir de compensation.
+      let capacity=0,compensationStartTs=0;
+      if(item.endTs<=now&&info.type==="hebdo"&&item.mins>=45*60){
+        capacity=item.mins-45*60;
+        compensationStartTs=item.startTs+45*60*60000;
+      }else if(item.endTs<=now&&info.type==="journalier"&&info.status==="green"){
+        const baseAfterStart=item.splitBreak>=180?9*60:11*60;
+        capacity=Math.max(0,item.mins-baseAfterStart);
+        compensationStartTs=item.startTs+baseAfterStart*60000;
+      }
+      if(capacity<=0)return;
+      let remaining=capacity,cursor=compensationStartTs;
+      const candidates=debts.filter(debt=>!debt.compensatedAt&&debt.item.startTs<item.startTs)
+        .sort((a,b)=>a.dueEndTs-b.dueEndTs);
+      candidates.forEach(debt=>{
+        if(remaining<debt.missingMinutes)return;
+        const compEnd=cursor+debt.missingMinutes*60000;
+        if(cursor>=debt.dueEndTs||compEnd>debt.dueEndTs)return;
+        debt.compensatedAt=localDate(cursor);
+        debt.compensatingInterval=item;
+        debt.compStartTs=cursor;debt.compEndTs=compEnd;
+        item.compensationParts ||= [];
+        item.compensationParts.push({minutes:debt.missingMinutes,debt});
+        cursor=compEnd;
+        remaining-=debt.missingMinutes;
+      });
+    });
+
+    debts.forEach(debt=>{
+      const info=debt.item.info;
+      if(debt.compensatedAt){
+        info.statusText=`Compensé le ${dateText(debt.compensatedAt)}`;
+        info.compensated=true;
+        info.description+=` Réduction de ${durationText(debt.missingMinutes)} compensée en bloc le ${dateText(debt.compensatedAt)}.`;
+      }else{
+        const expired=now>=debt.dueEndTs;
+        info.statusText=expired
+          ? `Non compensé · ${durationText(debt.missingMinutes)} · délai dépassé`
+          : `À compenser : ${durationText(debt.missingMinutes)} avant le ${dateText(debt.dueDate)}`;
+        info.description+=` Compensation de ${durationText(debt.missingMinutes)} à prendre en bloc avant le ${dateText(debt.dueDate)}.`;
+      }
+    });
+    intervals.forEach(item=>{
+      if(item.compensationParts?.length){
+        const details=item.compensationParts.map(part=>`${durationText(part.minutes)} pour le repos hebdomadaire du ${dateText(localDate(part.debt.item.startTs))}`).join(" ; ");
+        item.info.description+=` Compensation prise sur ce repos : ${details}.`;
+      }
+    });
+    return debts;
+  }
+
+  function dailyDriveBadge(entry) {
+    if(!entry||!entry.showBadge||!entry.message)return "";
+    return `<span class="pill ${entry.status}" data-daily-drive-badge>${esc(entry.message)}</span>`;
+  }
+  function amplitudeLimitBadge(calc) {
+    const mins=amplitudeMinutes(calc);
+    return mins>15*60?`<span class="pill red" data-amplitude-limit-badge>Dépassement amplitude 15 h · ${durationText(mins)}</span>`:"";
+  }
+  function restBadgeText(info) {
+    if(info.type==="hebdo")return `Repos hebdo · ${durationText(info.displayMins??info.mins)}`;
+    if(info.label==="Repos journalier normal fractionné")return `Repos fractionné · ${durationText(info.displayMins??info.mins)}`;
+    return `Repos quotidien · ${durationText(info.displayMins??info.mins)}`;
+  }
 
   function computeDrivingWatch(sorted) {
     let current=0, splitFirstBreak=false, previousEnd=null;
@@ -678,24 +826,27 @@
       <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne" ${locked?"disabled":""}>×</button></span><span class="drive-watch ${w.status}" data-drive-watch="${index}">${w.text}</span></td>
     </tr>`;
   }
-  function cardHtml(amp,index,sorted,watchMap,locked=false) {
+  function cardHtml(amp,index,sorted,watchMap,dailyDriveMap,locked=false) {
     const calc=calcAmplitude(amp);
     const interval=intervalInfo(sorted,index);
     const fees=allowanceTotal(amp);
     const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
     const ampWatch=watchMap.get(amp.id)||{max:0};
-    const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}</span>` : "";
+    const dailyDrive=dailyDriveMap.get(amp.id);
+    const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${restBadgeText(interval)}</span>` : "";
     const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
     const al=amp.allowances||{};
     return `<details class="amp-card ${locked?"locked":""}" data-amp-card="${amp.id}">
       <summary>
         <div class="amp-summary-main">
           <div class="amp-title">${dateText(amp.date)} · début ${esc(amp.startTime)}</div>
-          <div class="amp-subtitle">Fin estimée ${timeText(calc.endTs)} · <span data-summary-work>${durationText(calc.worked)}</span> travaillées</div>
+          <div class="amp-subtitle"><span data-summary-amplitude>Amplitude ${durationClock(amplitudeMinutes(calc))}</span> - <span data-summary-drive>Conduite ${durationClock(calc.drive)}</span> - <span data-summary-work>Travail ${durationClock(calc.worked)}</span></div>
         </div>
         <div class="amp-summary-right">
           ${restBadge}
           ${ampWatchBadge(ampWatch)}
+          ${dailyDriveBadge(dailyDrive)}
+          ${amplitudeLimitBadge(calc)}
           <span class="pill neutral" data-summary-fees>${euro(fees)} frais</span>
           <span class="pill neutral" data-summary-pay>${euro(pay)} base</span>
         </div>
@@ -749,6 +900,8 @@
       return;
     }
     const watchMap=computeDrivingWatch(sorted);
+    const dailyDriveData=computeDailyDrivingMap(sorted);
+    const dailyDriveMap=dailyDriveData.byAmp;
     const weekBuckets=getDailyBuckets();
     const byMonth=new Map();
     sorted.forEach(amp=>{
@@ -768,9 +921,11 @@
         const weekArchived=isPeriodArchived("week",weekKey);
         const locked=monthArchived||weekArchived;
         const weekTotals=calculateWeekTotals(weekKey,weekBuckets);
-        const cards=weekAmps.map(amp=>cardHtml(amp,sorted.findIndex(x=>x.id===amp.id),sorted,watchMap,locked)).join("");
-        return `<details class="period-group week-group" ${!locked&&weekIndex===0?"open":""}>
-          <summary><span class="period-summary-main"><span>${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span><span class="week-inline-stats"><span class="week-inline-stat">Conduite : ${durationText(weekTotals.driveMinutes)}</span><span class="week-inline-stat">Travail : ${durationText(weekTotals.workedMinutes)}</span></span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
+        const extendedDays=dailyDriveData.periods.filter(period=>period.weekKey===weekKey&&period.usesExtension);
+        const extensionOver=extendedDays.some(d=>d.overLimit)||extendedDays.length>2;
+        const cards=weekAmps.map(amp=>cardHtml(amp,sorted.findIndex(x=>x.id===amp.id),sorted,watchMap,dailyDriveMap,locked)).join("");
+        return `<details class="period-group week-group" data-week-group="${weekKey}" ${!locked&&weekIndex===0?"open":""}>
+          <summary><span class="period-summary-main"><span>${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span><span class="week-inline-stats"><span class="week-inline-stat" data-week-drive>Conduite : ${durationText(weekTotals.driveMinutes)}</span><span class="week-inline-stat" data-week-work>Travail : ${durationText(weekTotals.workedMinutes)}</span><span class="week-inline-stat ${extensionOver?"over-limit":""}" data-week-extensions>Journées &gt;9 h : ${extendedDays.length}/2</span></span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
           <div class="period-actions">
             <button class="${weekArchived?"secondary":""} small" data-action="${weekArchived?"unarchive-week":"archive-week"}" data-period-key="${weekKey}">${weekArchived?"Réouvrir la semaine":"Archiver la semaine · paiement reçu"}</button>
             ${weekArchived?`<span class="period-locked-note">Paiement reçu · saisies verrouillées</span>`:""}
@@ -792,6 +947,8 @@
   function refreshCards() {
     const sorted=sortedAmplitudes();
     const watchMap=computeDrivingWatch(sorted);
+    const dailyDriveData=computeDailyDrivingMap(sorted);
+    const dailyDriveMap=dailyDriveData.byAmp;
     sorted.forEach((amp,index)=>{
       const card=document.querySelector(`[data-amp-card="${amp.id}"]`);
       if (!card) return;
@@ -799,8 +956,9 @@
       const fees=allowanceTotal(amp);
       const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
       const watch=watchMap.get(amp.id)||{rows:[],max:0};
+      const dailyDrive=dailyDriveMap.get(amp.id);
       const sub=card.querySelector(".amp-subtitle");
-      if (sub) sub.innerHTML=`Fin estimée ${timeText(calc.endTs)} · <span data-summary-work>${durationText(calc.worked)}</span> travaillées`;
+      if (sub) sub.innerHTML=`<span data-summary-amplitude>Amplitude ${durationClock(amplitudeMinutes(calc))}</span> - <span data-summary-drive>Conduite ${durationClock(calc.drive)}</span> - <span data-summary-work>Travail ${durationClock(calc.worked)}</span>`;
       const feeEl=card.querySelector("[data-summary-fees]");
       if (feeEl) feeEl.textContent=`${euro(fees)} frais`;
       const payEl=card.querySelector("[data-summary-pay]");
@@ -815,6 +973,17 @@
         ampWatchEl.className="pill red";
         ampWatchEl.textContent=`Dépassement ${durationText(watch.max).replace(/^0(?=\d+h)/,"")}`;
       } else if (ampWatchEl) ampWatchEl.remove();
+      let dailyEl=card.querySelector("[data-daily-drive-badge]");
+      if(dailyDrive?.showBadge&&dailyDrive.message){
+        if(!dailyEl){dailyEl=document.createElement("span");dailyEl.setAttribute("data-daily-drive-badge","");card.querySelector(".amp-summary-right")?.append(dailyEl);}
+        dailyEl.className=`pill ${dailyDrive.status}`;dailyEl.textContent=dailyDrive.message;
+      }else if(dailyEl)dailyEl.remove();
+      let ampLimitEl=card.querySelector("[data-amplitude-limit-badge]");
+      const ampMins=amplitudeMinutes(calc);
+      if(ampMins>15*60){
+        if(!ampLimitEl){ampLimitEl=document.createElement("span");ampLimitEl.setAttribute("data-amplitude-limit-badge","");card.querySelector(".amp-summary-right")?.append(ampLimitEl);}
+        ampLimitEl.className="pill red";ampLimitEl.textContent=`Dépassement amplitude 15 h · ${durationText(ampMins)}`;
+      }else if(ampLimitEl)ampLimitEl.remove();
       ["drive","other","rest","worked"].forEach(k=>{
         const el=card.querySelector(`[data-metric="${k}"]`);
         if (el) el.textContent=durationText(calc[k]);
@@ -853,10 +1022,23 @@
         if (interval) {
           const badge=document.createElement("span");
           badge.className=`pill ${pillClass(interval.status)} rest-badge`;
-          badge.textContent=`${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}`;
+          badge.textContent=restBadgeText(interval);
           summary.querySelector(".amp-summary-right").prepend(badge);
         }
       }
+    });
+    const weekBuckets=getDailyBuckets();
+    $$('details.week-group[data-week-group]').forEach(group=>{
+      const key=group.dataset.weekGroup;
+      const totals=calculateWeekTotals(key,weekBuckets);
+      const extended=dailyDriveData.periods.filter(period=>period.weekKey===key&&period.usesExtension);
+      const over=extended.some(period=>period.overLimit)||extended.length>2;
+      const driveEl=group.querySelector('[data-week-drive]');
+      const workEl=group.querySelector('[data-week-work]');
+      const extensionEl=group.querySelector('[data-week-extensions]');
+      if(driveEl)driveEl.textContent=`Conduite : ${durationText(totals.driveMinutes)}`;
+      if(workEl)workEl.textContent=`Travail : ${durationText(totals.workedMinutes)}`;
+      if(extensionEl){extensionEl.textContent=`Journées >9 h : ${extended.length}/2`;extensionEl.classList.toggle('over-limit',over);}
     });
   }
   function addRow(ampId) {
@@ -1072,7 +1254,7 @@
     if(keys.size)keys.add(currentWeek);
     return [...keys].sort((a,b)=>b.localeCompare(a));
   }
-  function renderWeeklySummary(filter,buckets) {
+  function renderWeeklySummary(filter,buckets,dailyDriveMap) {
     const target=$("#weeklySummaryGroups");
     if(!target)return;
     const keys=summaryWeekKeys(filter,buckets);
@@ -1084,6 +1266,8 @@
       const twoWeekDrive=current.driveMinutes+previous.driveMinutes;
       const weeklyOver=current.driveMinutes>56*60;
       const twoWeekOver=twoWeekDrive>90*60;
+      const extensionPeriods=[...new Map([...dailyDriveMap.values()].filter(d=>d.showBadge&&d.weekKey===key&&d.usesExtension).map(d=>[d.periodIndex,d])).values()];
+      const dailyOver=extensionPeriods.some(d=>d.overLimit)||extensionPeriods.length>2;
       const {start,end}=periodRange("week",key);
       const days=Object.values(buckets).filter(b=>b.date>=start&&b.date<end&&(b.driveMinutes+b.otherMinutes)>0).sort((a,b)=>a.date.localeCompare(b.date));
       const detail=`Semaine précédente (${dateText(previousKey)} au ${dateText(addDays(key,-1))}) : ${durationText(previous.driveMinutes)} + semaine affichée : ${durationText(current.driveMinutes)} = ${durationText(twoWeekDrive)}.`;
@@ -1094,6 +1278,7 @@
           <span class="week-summary-stats">
             <span class="week-stat ${weeklyOver?"over-limit":""}"><span>Conduite · semaine</span><strong>${durationText(current.driveMinutes)}</strong>${weeklyOver?`<em>Dépassement de 56 h</em>`:""}</span>
             <span class="week-stat"><span>Travail · semaine</span><strong>${durationText(current.workedMinutes)}</strong></span>
+            <span class="week-stat ${dailyOver?"over-limit":""}"><span>Journées au-delà de 9 h</span><strong>${extensionPeriods.length}/2</strong>${dailyOver?`<em>Dépassement conduite journalière</em>`:""}</span>
             <span class="week-stat ${twoWeekOver?"over-limit":""}"><span>Conduite · 2 semaines</span><strong>${durationText(twoWeekDrive)}</strong>${twoWeekOver?`<em>Dépassement de 90 h</em>`:""}</span>
           </span>
         </summary>
@@ -1110,7 +1295,9 @@
   function renderSummary() {
     const filter=$("#periodFilter")?.value||"all";
     const buckets=getDailyBuckets();
-    renderWeeklySummary(filter,buckets);
+    const amps=sortedAmplitudes();
+    const dailyDriveMap=computeDailyDrivingMap(amps).byAmp;
+    renderWeeklySummary(filter,buckets,dailyDriveMap);
     let pay;
     if(filter==="month"){
       const now=new Date(),key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
@@ -1122,7 +1309,6 @@
       const weeks=getPeriodKeys("week",buckets).map(key=>calculatePeriodPay("week",key,buckets));
       pay=sumPayObjects(weeks);
     }
-    const amps=sortedAmplitudes();
     let shownAmps=amps;
     const now=new Date();
     if(filter==="month"){
@@ -1134,10 +1320,12 @@
       shownAmps=amps.filter(a=>a.date>=start&&a.date<end);
     }
     const watchMap=computeDrivingWatch(amps);
-    let maxContinuous=0,overruns=0;
+    let maxContinuous=0,overruns=0,maxDailyDriving=0,dailyExtensions=0,dailyOverruns=0;
     shownAmps.forEach(a=>{
       const w=watchMap.get(a.id);
       if(w){maxContinuous=Math.max(maxContinuous,w.max);w.rows.forEach(r=>{if(r?.exceeded)overruns++;});}
+      const d=dailyDriveMap.get(a.id);
+      if(d?.showBadge){maxDailyDriving=Math.max(maxDailyDriving,d.driveMinutes);if(d.usesExtension)dailyExtensions++;if(d.overLimit)dailyOverruns++;}
     });
     const cards=[
       ["Conduite",durationText(pay.driveMinutes),"Temps de conduite saisi"],
@@ -1145,6 +1333,7 @@
       ["Temps travaillé",durationText(pay.workedMinutes),"Conduite + autres tâches"],
       ["Heures supplémentaires",durationText(pay.overtimeMinutes),"Selon le seuil réglé"],
       ["Conduite continue max",durationText(maxContinuous),`${overruns} dépassement(s) de 4h30 détecté(s)`],
+      ["Conduite journalière max",durationText(maxDailyDriving),`${dailyExtensions} extension(s) au-delà de 9 h · ${dailyOverruns} dépassement(s)`],
       ["Paie de base",euro(pay.basePay),"Toutes les heures travaillées au taux horaire"],
       ["Majorations heures supp.",euro(pay.overtimePremium),"Complément sur les heures supplémentaires"],
       ["Majoration de nuit",euro(pay.nightPremium),`${durationText(pay.nightMinutes)} de nuit`],
@@ -1155,20 +1344,18 @@
     ];
     $("#summaryGrid").innerHTML=cards.map(c=>`<div class="summary-card"><div class="label">${c[0]}</div><div class="value">${c[1]}</div><div class="hint">${c[2]}</div></div>`).join("");
 
-    const intervals=[];
-    for(let i=1;i<amps.length;i++){
-      const info=intervalInfo(amps,i);
-      if(info)intervals.push({info,previous:amps[i-1],current:amps[i]});
-    }
+    const intervals=buildRestIntervals(amps);
+    applyWeeklyRestCompensations(intervals);
     const selectedIds=new Set(shownAmps.map(a=>a.id));
-    const shown=intervals.filter(x=>selectedIds.has(x.current.id));
+    const shown=intervals.filter(x=>selectedIds.has(x.current.id)).sort((a,b)=>b.startTs-a.startTs);
     $("#restList").innerHTML=shown.length?shown.map(x=>{
       const info=x.info;
-      let badgeText=info.statusText||(info.status==="green"?"Normal":info.status==="orange"?"Réduit":info.status==="red"?"Insuffisant":"À vérifier");
+      const badgeText=info.statusText||(info.status==="green"?"Normal":info.status==="orange"?"Réduit":info.status==="red"?"Insuffisant":"À vérifier");
+      const badgeClass=info.compensated?"green":pillClass(info.status);
       return `<div class="rest-item ${info.status}">
-        <div><div class="rest-name">${info.label} · ${durationText(info.mins)}</div>
-        <div class="rest-desc">Entre le ${dateText(x.previous.date)} (fin ${timeText(calcAmplitude(x.previous).endTs)}) et le ${dateText(x.current.date)} (début ${x.current.startTime}) · ${info.description}</div></div>
-        <span class="pill ${pillClass(info.status)}">${badgeText}</span>
+        <div><div class="rest-name">${info.label} · ${durationText(info.displayMins??info.mins)}</div>
+        <div class="rest-desc">Entre le ${dateText(x.previous.date)} (fin ${timeText(x.previousCalc.endTs)}) et le ${dateText(x.current.date)} (début ${x.current.startTime}) · ${info.description}</div></div>
+        <span class="pill ${badgeClass}">${badgeText}</span>
       </div>`;
     }).join(""):`<div class="empty">Pas encore de repos entre deux amplitudes à calculer pour cette période.</div>`;
   }

@@ -1,4 +1,4 @@
-# Chrono SPL – PWA version 2.3
+# Chrono SPL – PWA version 2.4
 
 ## Contenu
 - `index.html` : application
@@ -11,28 +11,30 @@ Une PWA doit être servie depuis une adresse HTTPS (ou depuis `localhost` pour l
 Tu peux publier le contenu de ce dossier sur GitHub Pages, Netlify ou un autre hébergement HTTPS.
 Ensuite, ouvre l'adresse depuis Chrome/Edge/Opera et utilise le menu du navigateur « Installer l'application » ou « Ajouter à l'écran d'accueil ».
 
-## Nouveautés de la version 2.3
-- Dans la page Saisie chrono, chaque barre de semaine affiche le total de conduite et le total de travail (conduite + autres tâches).
-- Dans la Synthèse, les semaines sont regroupées dans une section dédiée, avec le détail quotidien de la conduite, des autres tâches et du travail.
-- Le total de conduite hebdomadaire est signalé en rouge au-delà de 56 h.
-- Le cumul de conduite sur deux semaines consécutives (semaine affichée + semaine précédente) est calculé et signalé en rouge au-delà de 90 h.
-- Les contrôles hebdomadaires utilisent les semaines du lundi au dimanche ; lorsqu’un filtre mensuel est choisi, les semaines qui chevauchent le mois sont affichées avec leurs totaux de semaine complète.
+## Nouveautés de la version 2.4
+- Dans chaque ligne de journée de la page « Saisie chrono », la mention « Fin estimée » est remplacée par trois durées au format `HH:MM` : amplitude, conduite et travail (conduite + autres tâches).
+- Suivi de la conduite journalière : 9 h normalement, avec une extension à 10 h au maximum deux fois par semaine (semaine du lundi au dimanche). Une extension autorisée est signalée en orange ; un dépassement de 10 h ou une troisième journée au-delà de 9 h est signalé en rouge.
+- Alerte rouge lorsque l'amplitude saisie dépasse 15 h. Il s'agit du seuil d'alerte demandé dans l'application ; le respect des règles applicables dépend aussi du repos, du temps de service et de la situation de travail.
+- Dans la synthèse, les repos sont affichés du plus récent au plus ancien.
+- Un repos journalier normal fractionné est reconnu lorsqu'une période de repos continue d'au moins 3 h est saisie dans l'amplitude, puis suivie d'au moins 9 h entre deux amplitudes. L'application affiche la durée cumulée des deux périodes.
+- Le suivi des réductions de repos hebdomadaire calcule les heures manquantes jusqu'à 45 h et la date limite (fin de la troisième semaine suivant celle du repos réduit).
+- Une compensation est reconnue seulement lorsqu'une période de repos normale ultérieure fournit, en un seul bloc, la totalité des heures manquantes : surplus au-delà du repos journalier normal (11 h, ou seconde période de 9 h dans le cas fractionné) ou au-delà du repos hebdomadaire normal de 45 h. La synthèse indique « Compensé le [date] » et identifie le repos qui a servi à la compensation.
+- Les totaux hebdomadaires et le compteur des extensions journalières se mettent à jour pendant la saisie.
 
-## Nouveautés de la version 2.2
-- Les saisies chrono sont regroupées par mois, puis par semaine.
-- Un bouton permet d'archiver chaque semaine ou chaque mois après réception du paiement.
-- Une période archivée est conservée dans l'historique et ses saisies sont verrouillées pour éviter les modifications accidentelles. Il est possible de la rouvrir.
-- Les récapitulatifs hebdomadaires et mensuels affichent le statut « Paiement reçu · archivé » lorsqu'une période correspondante est archivée.
-- Sur téléphone, les lignes chrono sont présentées sous forme de blocs compacts avec les champs accessibles sans faire défiler un tableau horizontal.
-- Les durées peuvent être saisies au format `HH.MM` (ex. `01.25` pour 1 h 25). Après validation du champ, l'application convertit la valeur en `HH:MM`. Les formats avec `:` et `,` restent acceptés.
+## Règles et limites du suivi
+- Le calcul de conduite journalière regroupe les amplitudes séparées par moins de 9 h de repos ; un repos d'au moins 9 h démarre une nouvelle période journalière. Les extensions au-delà de 9 h sont comptées dans la semaine de début de cette période.
+- Pour la compensation hebdomadaire, l'application considère comme repos hebdomadaire tout intervalle d'au moins 24 h entre deux amplitudes. Elle suit la compensation en bloc et le délai de trois semaines, mais ne remplace pas l'analyse complète des cycles de repos ni du chronotachygraphe.
+- L'alerte d'amplitude à 15 h est un seuil de surveillance demandé par l'utilisateur, pas une validation juridique universelle. Les limites de temps de service, les pauses, les repos et les éventuelles règles particulières doivent être vérifiés séparément.
+- Les résultats dépendent entièrement des horaires et durées saisis. Cette application est un outil de suivi indicatif, pas un appareil de contrôle ni un avis juridique.
 
 ## Fonctionnalités conservées
 - Saisie des amplitudes et des lignes de conduite, autres tâches et repos.
 - Calcul des heures de conduite, autres tâches, repos et temps travaillé.
 - Suivi de la conduite continue : pause de 45 minutes ou fractionnement 15 + 30 minutes. Dans la saisie chrono, seuls les dépassements sont affichés, avec la durée constatée.
-- Classement des repos journaliers normaux/réduits et des repos hebdomadaires normaux/réduits, avec le manque à compenser jusqu'à 45 heures.
+- Calcul de la conduite hebdomadaire (56 h) et sur deux semaines consécutives (90 h).
+- Classement des repos journaliers normaux/réduits et des repos hebdomadaires normaux/réduits.
 - Calcul estimatif des heures supplémentaires à partir du nombre d'heures normales mensuelles réglé par l'utilisateur.
-- Majoration configurable des heures supplémentaires, du travail de nuit, du dimanche et des jours fériés.
+- Majorations configurables des heures supplémentaires, du travail de nuit, du dimanche et des jours fériés.
 - Reconnaissance automatique des jours fériés nationaux français ; dates supplémentaires saisissables dans les réglages.
 - Récapitulatifs de paie hebdomadaires et mensuels, imprimables.
 - Synthèse du total estimé : paie de base + majorations + frais et indemnités.
@@ -44,7 +46,9 @@ Les heures supplémentaires hebdomadaires sont estimées en convertissant le seu
 
 Le taux horaire, les heures normales mensuelles, les tranches et taux de majoration sont modifiables. Les majorations nuit, dimanche et jours fériés sont à régler selon les dispositions réellement applicables. Les frais sont saisis manuellement et ne constituent pas du salaire.
 
-Le suivi 4h30 est indicatif : il dépend de l'exactitude des heures et pauses saisies. Il ne remplace pas le chronotachygraphe.
-
 ## Données
 Les données restent dans le stockage local du navigateur et ne sont pas envoyées sur un serveur. Les archives sont enregistrées dans la même sauvegarde locale que les amplitudes. Utilise régulièrement l'export JSON pour conserver une sauvegarde.
+
+## Référence réglementaire générale
+Ministère chargé des Transports – temps de travail, conduite et repos des conducteurs routiers de transport de marchandises :
+https://www.ecologie.gouv.fr/politiques-publiques/temps-travail-conducteurs-routiers-transport-marchandises
