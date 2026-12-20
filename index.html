@@ -79,6 +79,7 @@
     .drive-watch.yellow { color:var(--yellow); }
     .drive-watch.orange { color:var(--orange); }
     .drive-watch.red { color:var(--red); }
+    .drive-watch:empty { display:none; }
     .amp-metrics { display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0; }
     .mini-metric { background:#f8fafc;border:1px solid #edf1f6;border-radius:11px;padding:10px; }
     .mini-metric span { display:block;color:var(--muted);font-size:11px;margin-bottom:4px; }
@@ -554,19 +555,12 @@
     return result;
   }
   function driveWatchText(watch) {
-    if (!watch) return {status:"green",text:"Conduite continue : 00h00 / 04h30 · OK"};
-    if (watch.exceeded) return {status:"red",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Dépassement`};
-    if (watch.max>=270 && watch.endCounter===0) return {status:"green",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Pause prise`};
-    if (watch.max>=270) return {status:"orange",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Pause requise`};
-    if (watch.splitPending) return {status:"yellow",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Pause de 15 min prise, 30 min à prendre`};
-    if (watch.max>=255) return {status:"yellow",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Bientôt 4h30`};
-    return {status:"green",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · OK`};
+    if (!watch || !watch.exceeded) return {status:"",text:""};
+    return {status:"red",text:`Dépassement ${durationText(watch.max).replace(/^0(?=\d+h)/,"")}`};
   }
   function ampWatchBadge(watch) {
-    if (!watch) return `<span class="pill green" data-drive-amp-watch>4h30 · OK</span>`;
-    const status=watch.max>270?"red":watch.max>=270?"orange":watch.max>=255?"yellow":"green";
-    const label=watch.max>270?"Dépassement 4h30":watch.max>=270?"Pause 4h30":watch.max>=255?"Bientôt 4h30":"4h30 · OK";
-    return `<span class="pill ${status}" data-drive-amp-watch>${label}</span>`;
+    if (!watch || watch.max<=270) return "";
+    return `<span class="pill red" data-drive-amp-watch>Dépassement ${durationText(watch.max).replace(/^0(?=\d+h)/,"")}</span>`;
   }
 
   function rowHtml(amp,row,index,calc,watch) {
@@ -670,12 +664,16 @@
       if (feeEl) feeEl.textContent=`${euro(fees)} frais`;
       const payEl=card.querySelector("[data-summary-pay]");
       if (payEl) payEl.textContent=`${euro(pay)} base`;
-      const ampWatchEl=card.querySelector("[data-drive-amp-watch]");
-      if (ampWatchEl) {
-        const status=watch.max>270?"red":watch.max>=270?"orange":watch.max>=255?"yellow":"green";
-        ampWatchEl.className=`pill ${status}`;
-        ampWatchEl.textContent=watch.max>270?"Dépassement 4h30":watch.max>=270?"Pause 4h30":watch.max>=255?"Bientôt 4h30":"4h30 · OK";
-      }
+      let ampWatchEl=card.querySelector("[data-drive-amp-watch]");
+      if (watch.max>270) {
+        if (!ampWatchEl) {
+          ampWatchEl=document.createElement("span");
+          ampWatchEl.setAttribute("data-drive-amp-watch","");
+          card.querySelector(".amp-summary-right")?.append(ampWatchEl);
+        }
+        ampWatchEl.className="pill red";
+        ampWatchEl.textContent=`Dépassement ${durationText(watch.max).replace(/^0(?=\d+h)/,"")}`;
+      } else if (ampWatchEl) ampWatchEl.remove();
       ["drive","other","rest","worked"].forEach(k=>{
         const el=card.querySelector(`[data-metric="${k}"]`);
         if (el) el.textContent=durationText(calc[k]);
@@ -691,8 +689,18 @@
         if (end) end.textContent=r.endClock;
         const start=tr.querySelector('[data-field="startTime"]');
         if (start && amp.rows[i].autoStart!==false && document.activeElement!==start) start.value=r.startClock;
-        const watchEl=tr.querySelector("[data-drive-watch]");
-        if(watchEl){const w=driveWatchText(watch.rows?.[i]);watchEl.className=`drive-watch ${w.status}`;watchEl.textContent=w.text;}
+        let watchEl=tr.querySelector("[data-drive-watch]");
+        const rowWatch=watch.rows?.[i];
+        if (rowWatch?.exceeded) {
+          if (!watchEl) {
+            watchEl=document.createElement("span");
+            watchEl.setAttribute("data-drive-watch",String(i));
+            tr.querySelector(".end-cell")?.append(watchEl);
+          }
+          const w=driveWatchText(rowWatch);
+          watchEl.className=`drive-watch ${w.status}`;
+          watchEl.textContent=w.text;
+        } else if (watchEl) watchEl.remove();
       });
       const feesTotal=card.querySelector("[data-fees-total]");
       if (feesTotal) feesTotal.textContent=euro(fees);

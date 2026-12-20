@@ -1,4 +1,4 @@
-# Chrono SPL – PWA version 2.0
+# Chrono SPL – PWA version 2.1
 
 ## Contenu
 - `index.html` : application
@@ -14,7 +14,7 @@ Ensuite, ouvre l'adresse depuis Chrome/Edge/Opera et utilise le menu du navigate
 ## Fonctionnalités
 - Saisie des amplitudes et des lignes de conduite, autres tâches et repos.
 - Calcul des heures de conduite, autres tâches, repos et temps travaillé.
-- Suivi de la conduite continue : pause de 45 minutes ou fractionnement 15 + 30 minutes.
+- Suivi de la conduite continue : pause de 45 minutes ou fractionnement 15 + 30 minutes. Dans la saisie chrono, seuls les dépassements sont affichés, avec la durée constatée (ex. « Dépassement 4h38 »).
 - Classement des repos journaliers normaux/réduits et des repos hebdomadaires normaux/réduits, avec le manque à compenser jusqu'à 45 heures.
 - Calcul estimatif des heures supplémentaires à partir du nombre d'heures normales mensuelles réglé par l'utilisateur.
 - Majoration configurable des heures supplémentaires, du travail de nuit, du dimanche et des jours fériés.
