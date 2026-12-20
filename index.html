@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10233f">
-  <meta name="description" content="Suivi des amplitudes, du chrono, des repos, des indemnités et de la paie pour conducteur SPL.">
+  <meta name="description" content="Suivi des amplitudes, des repos, de la conduite continue, des indemnités et de la paie pour conducteur SPL.">
   <title>Chrono SPL – Suivi conducteur</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png">
@@ -26,8 +26,8 @@
     .subtitle { color:#c8d6e8;font-size:12px;margin-top:3px; }
     .head-actions { display:flex;gap:8px;align-items:center; }
     .head-actions button { background:#ffffff18;color:#fff;border:1px solid #ffffff3b; }
-    nav { display:flex;gap:7px;max-width:1180px;margin:17px auto 0;padding:0 16px; }
-    nav button { border:0;background:#ffffff16;color:#dce7f5;padding:10px 15px;border-radius:10px;font-weight:700;cursor:pointer; }
+    nav { display:flex;gap:7px;max-width:1180px;margin:17px auto 0;padding:0 16px;overflow-x:auto; }
+    nav button { border:0;background:#ffffff16;color:#dce7f5;padding:10px 15px;border-radius:10px;font-weight:700;cursor:pointer;white-space:nowrap; }
     nav button.active { background:#fff;color:var(--navy); }
     main { max-width:1180px;margin:22px auto;padding:0 16px 48px; }
     .tab { display:none; } .tab.active { display:block; }
@@ -38,8 +38,9 @@
     .card { background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:var(--shadow);margin-bottom:14px; }
     .form-grid { display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end; }
     label { display:block;font-size:12px;font-weight:750;color:#475569;margin-bottom:6px; }
-    input,select { width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;background:#fff;color:var(--text);font:inherit;font-size:14px; }
-    input:focus,select:focus { outline:3px solid #bfdbfe;border-color:#60a5fa; }
+    input,select,textarea { width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;background:#fff;color:var(--text);font:inherit;font-size:14px; }
+    textarea { min-height:72px;resize:vertical; }
+    input:focus,select:focus,textarea:focus { outline:3px solid #bfdbfe;border-color:#60a5fa; }
     input[type=checkbox] { width:17px;min-height:17px;accent-color:var(--blue); }
     button { border:0;border-radius:10px;padding:10px 14px;background:var(--blue);color:white;font-weight:750;font-size:13px;cursor:pointer; }
     button:hover { filter:brightness(.96); }
@@ -65,7 +66,7 @@
     .pill.yellow { background:var(--yellow-bg);color:var(--yellow); }
     .amp-body { border-top:1px solid var(--line);padding:15px 17px 17px; }
     .table-wrap { overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:12px 0; }
-    table { border-collapse:collapse;width:100%;min-width:730px;font-size:13px; }
+    table { border-collapse:collapse;width:100%;min-width:800px;font-size:13px; }
     th { text-align:left;background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:10px 9px; }
     td { padding:8px 9px;border-top:1px solid var(--line);vertical-align:middle; }
     td input { min-width:82px;min-height:37px;padding:7px 8px;font-variant-numeric:tabular-nums; }
@@ -73,7 +74,12 @@
     .end-cell { font-weight:800;color:#1d4ed8;font-variant-numeric:tabular-nums;white-space:nowrap; }
     .row-actions { display:inline-flex;gap:5px;margin-left:8px; }
     .row-actions button { padding:4px 7px;font-size:11px; }
-    .amp-metrics { display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0; }
+    .drive-watch { display:block;margin-top:5px;font-size:10px;font-weight:800;white-space:normal;line-height:1.35; }
+    .drive-watch.green { color:var(--green); }
+    .drive-watch.yellow { color:var(--yellow); }
+    .drive-watch.orange { color:var(--orange); }
+    .drive-watch.red { color:var(--red); }
+    .amp-metrics { display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0; }
     .mini-metric { background:#f8fafc;border:1px solid #edf1f6;border-radius:11px;padding:10px; }
     .mini-metric span { display:block;color:var(--muted);font-size:11px;margin-bottom:4px; }
     .mini-metric strong { font-size:15px;font-variant-numeric:tabular-nums; }
@@ -94,20 +100,31 @@
     .rest-item.green { background:var(--green-bg);border-color:#bbf7d0; }
     .rest-item.yellow { background:var(--yellow-bg);border-color:#fde68a; }
     .rest-name { font-weight:800;font-size:13px; }
-    .rest-desc { font-size:11px;color:#526174;margin-top:3px; }
+    .rest-desc { font-size:11px;color:#526174;margin-top:3px;line-height:1.45; }
     .settings-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:12px; }
     .setting { background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px; }
-    .setting input { max-width:220px; }
+    .setting input { max-width:260px; }
+    .setting .muted { margin-top:6px;line-height:1.45; }
     .notice { padding:12px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:12px;line-height:1.5;margin:12px 0; }
     .warning { padding:12px 14px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12px;line-height:1.5;margin:12px 0; }
     .empty { text-align:center;padding:30px 16px;color:var(--muted);border:1px dashed #cbd5e1;border-radius:14px;background:#fff; }
     .empty strong { display:block;color:var(--text);margin-bottom:5px; }
     .footer-note { text-align:center;color:#8a96a8;font-size:11px;margin-top:24px; }
+    .bulletin-list { display:grid;gap:10px; }
+    .bulletin-card { border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff; }
+    .bulletin-head { display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px; }
+    .bulletin-title { font-weight:850;font-size:14px; }
+    .bulletin-total { font-size:18px;font-weight:900;color:#153a68; }
+    .bulletin-grid { display:grid;grid-template-columns:repeat(4,1fr);gap:8px; }
+    .bulletin-line { background:#f8fafc;border:1px solid #edf1f6;border-radius:9px;padding:8px; }
+    .bulletin-line span { display:block;color:var(--muted);font-size:10px;margin-bottom:3px; }
+    .bulletin-line strong { font-size:13px; }
+    .bulletin-actions { margin-top:10px;display:flex;justify-content:flex-end; }
+    #printArea { display:none; }
     .hidden { display:none!important; }
     @media (max-width:760px) {
       header { padding:15px 14px 0; }
-      nav { padding:0 14px;overflow-x:auto; }
-      nav button { white-space:nowrap; }
+      nav { padding:0 14px; }
       main { padding:0 12px 35px;margin-top:16px; }
       .form-grid { grid-template-columns:1fr 1fr; }
       .form-grid button { grid-column:1/-1;width:100%; }
@@ -119,12 +136,27 @@
       .note-row { grid-template-columns:1fr; }
       .head-actions button .long { display:none; }
       details.amp-card summary { align-items:flex-start; }
+      .bulletin-grid { grid-template-columns:repeat(2,1fr); }
     }
     @media (max-width:430px) {
       .summary-grid { grid-template-columns:1fr 1fr;gap:8px; }
       .summary-card { padding:12px; }
       .summary-card .value { font-size:18px; }
-      .amp-summary-right { max-width:120px; }
+      .amp-summary-right { max-width:130px; }
+      .bulletin-grid { grid-template-columns:1fr 1fr; }
+    }
+    @media print {
+      body.printing { background:#fff; }
+      body.printing > *:not(#printArea) { display:none!important; }
+      body.printing #printArea { display:block!important;padding:20px;color:#111;background:#fff; }
+      body.printing #printArea h1 { color:#111;font-size:22px;margin-bottom:4px; }
+      body.printing #printArea h2 { color:#111;font-size:17px;margin:18px 0 8px; }
+      body.printing #printArea .print-sub { color:#555;font-size:12px;margin-bottom:18px; }
+      body.printing #printArea table { min-width:0;border:1px solid #bbb; }
+      body.printing #printArea th,body.printing #printArea td { border:1px solid #bbb;padding:7px;text-align:left; }
+      body.printing #printArea th { background:#eee!important; }
+      body.printing #printArea .print-total { font-size:20px;font-weight:900;margin-top:18px;border-top:2px solid #111;padding-top:12px; }
+      body.printing #printArea .print-note { font-size:10px;color:#555;margin-top:22px; }
     }
   </style>
 </head>
@@ -135,7 +167,7 @@
       <div class="logo">SPL</div>
       <div>
         <h1>Chrono SPL</h1>
-        <div class="subtitle">Heures · repos · indemnités · paie</div>
+        <div class="subtitle">Heures · repos · 4h30 · indemnités · paie</div>
       </div>
     </div>
     <div class="head-actions">
@@ -146,6 +178,7 @@
   <nav>
     <button class="active" data-tab="saisie">Saisie chrono</button>
     <button data-tab="synthese">Synthèse</button>
+    <button data-tab="bulletins">Bulletins</button>
     <button data-tab="reglages">Réglages</button>
   </nav>
 </header>
@@ -178,6 +211,7 @@
       </div>
       <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
     </div>
+    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu.</div>
     <div id="amplitudeList" class="amplitude-list"></div>
   </section>
 
@@ -185,7 +219,7 @@
     <div class="section-head">
       <div>
         <h2>Synthèse des heures et de la paie</h2>
-        <div class="muted">Les heures payées comprennent la conduite et les autres tâches, hors repos.</div>
+        <div class="muted">Le total estimé additionne la base, les majorations et les frais saisis.</div>
       </div>
       <div style="min-width:155px">
         <label for="periodFilter">Période</label>
@@ -201,13 +235,30 @@
       <div class="section-head">
         <div>
           <h3>Repos entre les amplitudes</h3>
-          <div class="muted">Calculé entre la fin d'une amplitude et le début de la suivante.</div>
+          <div class="muted">Un repos journalier de 9 h à moins de 11 h est réduit. Un repos hebdomadaire de 24 h à moins de 45 h est réduit.</div>
         </div>
       </div>
       <div id="restList" class="rest-list"></div>
     </div>
-    <div class="notice">
-      La paie affichée est une estimation de base : heures de conduite + autres tâches × taux horaire. Elle n'intègre pas automatiquement les heures supplémentaires, majorations, primes, congés, retenues ou cotisations.
+    <div class="warning">Cette synthèse est une estimation, pas un bulletin de paie officiel. Le calcul des heures supplémentaires dépend de la catégorie du conducteur, de la période de décompte et de l'accord applicable. Les frais ne sont pas du salaire et les cotisations, retenues, primes non saisies et congés ne sont pas calculés.</div>
+  </section>
+
+  <section id="tab-bulletins" class="tab">
+    <div class="section-head">
+      <div>
+        <h2>Bulletins récapitulatifs</h2>
+        <div class="muted">Récapitulatifs estimatifs par semaine et par mois, imprimables.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Récapitulatifs hebdomadaires</h3>
+      <div class="muted" style="margin:5px 0 12px">Les heures supplémentaires de la semaine sont calculées avec le seuil hebdomadaire déduit du réglage mensuel.</div>
+      <div id="weeklyBulletins" class="bulletin-list"></div>
+    </div>
+    <div class="card">
+      <h3>Récapitulatifs mensuels</h3>
+      <div class="muted" style="margin:5px 0 12px">Les heures supplémentaires du mois sont calculées par rapport au nombre d'heures normales mensuelles défini dans les réglages.</div>
+      <div id="monthlyBulletins" class="bulletin-list"></div>
     </div>
   </section>
 
@@ -215,19 +266,71 @@
     <div class="section-head">
       <div>
         <h2>Réglages des calculs</h2>
-        <div class="muted">Tu peux modifier ces montants à tout moment.</div>
+        <div class="muted">Adapte les seuils et majorations aux règles de ton entreprise.</div>
       </div>
     </div>
     <div class="card">
-      <h3>Paie</h3>
+      <h3>Paie et heures supplémentaires</h3>
       <div class="settings-grid" style="margin-top:12px">
         <div class="setting">
-          <label for="hourlyRate">Taux horaire (€ / heure)</label>
-          <input id="hourlyRate" type="number" min="0" step="0.01" value="12.50">
-          <div class="muted" style="margin-top:6px">Valeur initiale : 12,50 €/h.</div>
+          <label for="hourlyRate">Taux horaire de base (€ / heure)</label>
+          <input id="hourlyRate" type="number" min="0" step="0.01">
+        </div>
+        <div class="setting">
+          <label for="normalHoursMonth">Heures normales par mois</label>
+          <input id="normalHoursMonth" type="number" min="0" step="0.01">
+          <div class="muted">Références indicatives : 151 h 40 (35 h/semaine), 169 h (39 h/semaine) ou 186 h 20 (43 h/semaine, grand routier). Règle la valeur correspondant à ta classification et à ton accord.</div>
+        </div>
+        <div class="setting">
+          <label for="overtimeFirstTierHoursWeek">Première tranche d'heures supp. par semaine (h)</label>
+          <input id="overtimeFirstTierHoursWeek" type="number" min="0" step="0.25">
+          <div class="muted">Par défaut : 8 h par semaine, converties automatiquement pour le récap mensuel.</div>
+        </div>
+        <div class="setting">
+          <label for="overtimeTier1Percent">Majoration première tranche (%)</label>
+          <input id="overtimeTier1Percent" type="number" min="0" step="0.5">
+        </div>
+        <div class="setting">
+          <label for="overtimeTier2Percent">Majoration tranche suivante (%)</label>
+          <input id="overtimeTier2Percent" type="number" min="0" step="0.5">
         </div>
       </div>
+      <div class="notice">Le bulletin hebdomadaire compare les heures travaillées au seuil mensuel converti en semaine. Le bulletin mensuel compare le total du mois au seuil mensuel saisi. C'est une méthode de suivi paramétrable : vérifie la période de décompte réellement appliquée par ton employeur.</div>
     </div>
+
+    <div class="card">
+      <h3>Majoration de nuit, dimanche et jours fériés</h3>
+      <div class="settings-grid" style="margin-top:12px">
+        <div class="setting">
+          <label for="nightStart">Début de la plage de nuit</label>
+          <input id="nightStart" type="time">
+        </div>
+        <div class="setting">
+          <label for="nightEnd">Fin de la plage de nuit</label>
+          <input id="nightEnd" type="time">
+          <div class="muted">Valeur initiale : 21 h – 6 h. Modifiable si ton entreprise applique une autre plage.</div>
+        </div>
+        <div class="setting">
+          <label for="nightPercent">Majoration de nuit (%)</label>
+          <input id="nightPercent" type="number" min="0" step="0.5">
+        </div>
+        <div class="setting">
+          <label for="sundayPercent">Majoration du dimanche (%)</label>
+          <input id="sundayPercent" type="number" min="0" step="0.5">
+        </div>
+        <div class="setting">
+          <label for="holidayPercent">Majoration des jours fériés (%)</label>
+          <input id="holidayPercent" type="number" min="0" step="0.5">
+        </div>
+        <div class="setting">
+          <label for="extraHolidayDates">Autres jours fériés à prendre en compte</label>
+          <textarea id="extraHolidayDates" placeholder="Ex. : 2027-04-02, 2027-12-26"></textarea>
+          <div class="muted">Dates au format AAAA-MM-JJ, séparées par des virgules. Les jours fériés nationaux français sont déjà reconnus.</div>
+        </div>
+      </div>
+      <div class="notice">Les heures de nuit, du dimanche et des jours fériés sont calculées sur les périodes de conduite et d'autres tâches. Si plusieurs plages se chevauchent, les majorations sont cumulées selon les pourcentages réglés.</div>
+    </div>
+
     <div class="card">
       <h3>Indemnités et frais de déplacement</h3>
       <div class="muted" style="margin:5px 0 12px">Montants modifiables selon ton entreprise et le barème qui t'est applicable.</div>
@@ -245,10 +348,9 @@
           <input id="snackRate" type="number" min="0" step="0.01">
         </div>
       </div>
-      <div class="warning">
-        Les valeurs initiales repas/découcher sont indicatives et doivent être vérifiées avec ton employeur et le barème applicable. Ici, le découcher est traité comme un supplément séparé du ou des repas : si ton entreprise utilise un forfait global qui inclut déjà les repas, adapte les montants pour éviter un double comptage.
-      </div>
+      <div class="warning">Les valeurs initiales repas/découcher sont indicatives et doivent être vérifiées avec ton employeur et le barème applicable. Ici, le découcher est traité comme un supplément séparé du ou des repas : si ton entreprise utilise un forfait global qui inclut déjà les repas, adapte les montants pour éviter un double comptage.</div>
     </div>
+
     <div class="card">
       <h3>Sauvegarde et données</h3>
       <p class="muted">Les données restent dans le stockage local de ce navigateur. Elles ne sont pas envoyées sur un serveur. Pense à exporter une sauvegarde pour les transférer vers un autre appareil.</p>
@@ -264,14 +366,30 @@
     </div>
   </section>
 
-  <div class="footer-note">Chrono SPL · Version 1.0 · Fonctionne hors connexion après installation</div>
+  <div class="footer-note">Chrono SPL · Version 2.0 · Fonctionne hors connexion après installation</div>
 </main>
+<div id="printArea"></div>
 
 <script>
 (() => {
   const STORAGE_KEY = "chrono-spl-v1";
   const DEFAULTS = {
-    settings: { hourlyRate: 12.5, mealRate: 16.85, overnightRate: 37.03, snackRate: 0 },
+    settings: {
+      hourlyRate: 12.5,
+      normalHoursMonth: 169,
+      overtimeFirstTierHoursWeek: 8,
+      overtimeTier1Percent: 25,
+      overtimeTier2Percent: 50,
+      nightStart: "21:00",
+      nightEnd: "06:00",
+      nightPercent: 0,
+      sundayPercent: 0,
+      holidayPercent: 0,
+      extraHolidayDates: "",
+      mealRate: 16.85,
+      overnightRate: 37.03,
+      snackRate: 0
+    },
     amplitudes: []
   };
   let state = loadState();
@@ -307,6 +425,19 @@
   const localDate = ts => {
     const d = new Date(ts);
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  };
+  const dayStart = ts => {
+    const d = new Date(ts);
+    return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  };
+  const addDays = (dateString, days) => {
+    const [y,m,d] = dateString.split("-").map(Number);
+    const date = new Date(y,m-1,d+days);
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+  };
+  const parseClock = value => {
+    const m = String(value||"").match(/^(\d{1,2}):([0-5]\d)$/);
+    return m ? Number(m[1])*60+Number(m[2]) : null;
   };
   function loadState() {
     try {
@@ -347,8 +478,17 @@
       if (d===null || o===null || r===null) invalid=true;
       const dm = d===null?0:d, om=o===null?0:o, rm=r===null?0:r;
       drive+=dm; other+=om; rest+=rm;
-      const endTs = startTs + (dm+om+rm)*60000;
-      const result = { id:row.id, index, startTs, endTs, startClock:timeText(startTs), endClock:timeText(endTs), drive:dm, other:om, rest:rm };
+      const driveStartTs = startTs;
+      const driveEndTs = driveStartTs + dm*60000;
+      const otherStartTs = driveEndTs;
+      const otherEndTs = otherStartTs + om*60000;
+      const restStartTs = otherEndTs;
+      const endTs = restStartTs + rm*60000;
+      const result = {
+        id:row.id, index, startTs, endTs, startClock:timeText(startTs), endClock:timeText(endTs),
+        drive:dm, other:om, rest:rm,
+        driveStartTs, driveEndTs, otherStartTs, otherEndTs, restStartTs
+      };
       cursor = endTs;
       return result;
     });
@@ -371,32 +511,84 @@
     const prev=calcAmplitude(sorted[index-1]), curr=calcAmplitude(sorted[index]);
     const mins=Math.round((curr.startTs-prev.endTs)/60000);
     if (mins<0) return {type:"chevauchement",mins,status:"red",label:"Chevauchement",description:"La nouvelle amplitude commence avant la fin de la précédente."};
-    if (mins>24*60) {
-      return {type:"hebdo",mins,status:mins>=45*60?"green":"yellow",label:"Repos hebdomadaire",description:mins>=45*60?"45 h ou plus":"Plus de 24 h mais moins de 45 h"};
+    if (mins>=24*60) {
+      const missing=Math.max(0,45*60-mins);
+      return mins>=45*60
+        ? {type:"hebdo",mins,status:"green",label:"Repos hebdomadaire normal",description:"45 h ou plus."}
+        : {type:"hebdo",mins,status:"yellow",label:"Repos hebdomadaire réduit",missing,statusText:`Réduit : ${durationText(missing)} à compenser`,description:`Il manque ${durationText(missing)} pour atteindre 45 h. Cette compensation doit être prise en bloc avant la fin de la troisième semaine.`};
     }
-    if (mins>=11*60) return {type:"journalier",mins,status:"green",label:"Repos journalier",description:"11 h ou plus"};
-    if (mins>=9*60) return {type:"journalier",mins,status:"orange",label:"Repos journalier",description:"De 9 h à moins de 11 h"};
-    return {type:"journalier",mins,status:"red",label:"Repos journalier",description:"Moins de 9 h"};
+    if (mins>=11*60) return {type:"journalier",mins,status:"green",label:"Repos journalier normal",description:"11 h ou plus."};
+    if (mins>=9*60) return {type:"journalier",mins,status:"orange",label:"Repos journalier réduit",description:"Entre 9 h et moins de 11 h."};
+    return {type:"journalier",mins,status:"red",label:"Repos journalier insuffisant",description:"Moins de 9 h."};
   }
   function pillClass(status) { return status==="green"?"green":status==="orange"?"orange":status==="red"?"red":status==="yellow"?"yellow":"neutral"; }
-  function rowHtml(amp,row,index,calc) {
+
+  function computeDrivingWatch(sorted) {
+    let current=0, splitFirstBreak=false, previousEnd=null;
+    const result=new Map();
+    function applyBreak(mins) {
+      if (mins>=45) { current=0; splitFirstBreak=false; }
+      else if (mins>=30 && splitFirstBreak) { current=0; splitFirstBreak=false; }
+      else if (mins>=15 && !splitFirstBreak) { splitFirstBreak=true; }
+    }
+    sorted.forEach(amp=>{
+      const calc=calcAmplitude(amp);
+      if (previousEnd!==null && calc.startTs>previousEnd) applyBreak((calc.startTs-previousEnd)/60000);
+      let cursor=calc.startTs, ampMax=0;
+      const rows=[];
+      calc.rows.forEach(row=>{
+        if (row.startTs>cursor) applyBreak((row.startTs-cursor)/60000);
+        const before=current;
+        current+=row.drive;
+        const max=Math.max(before,current);
+        ampMax=Math.max(ampMax,max);
+        const exceeded=max>270;
+        const afterDrive=current;
+        applyBreak(row.rest);
+        rows[row.index]={max,endCounter:current,exceeded,splitPending:splitFirstBreak,afterDrive};
+        cursor=row.endTs;
+      });
+      result.set(amp.id,{rows,max:ampMax});
+      previousEnd=calc.endTs;
+    });
+    return result;
+  }
+  function driveWatchText(watch) {
+    if (!watch) return {status:"green",text:"Conduite continue : 00h00 / 04h30 · OK"};
+    if (watch.exceeded) return {status:"red",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Dépassement`};
+    if (watch.max>=270 && watch.endCounter===0) return {status:"green",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Pause prise`};
+    if (watch.max>=270) return {status:"orange",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Pause requise`};
+    if (watch.splitPending) return {status:"yellow",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Pause de 15 min prise, 30 min à prendre`};
+    if (watch.max>=255) return {status:"yellow",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · Bientôt 4h30`};
+    return {status:"green",text:`Conduite continue : ${durationText(watch.max)} / 04h30 · OK`};
+  }
+  function ampWatchBadge(watch) {
+    if (!watch) return `<span class="pill green" data-drive-amp-watch>4h30 · OK</span>`;
+    const status=watch.max>270?"red":watch.max>=270?"orange":watch.max>=255?"yellow":"green";
+    const label=watch.max>270?"Dépassement 4h30":watch.max>=270?"Pause 4h30":watch.max>=255?"Bientôt 4h30":"4h30 · OK";
+    return `<span class="pill ${status}" data-drive-amp-watch>${label}</span>`;
+  }
+
+  function rowHtml(amp,row,index,calc,watch) {
     const rcalc=calc.rows[index];
     const startValue = row.autoStart!==false ? rcalc.startClock : (row.startTime||rcalc.startClock);
+    const w=driveWatchText(watch);
     return `<tr data-row-index="${index}">
       <td><input aria-label="Heure de début d'activité" type="time" data-field="startTime" data-row="${index}" data-focus-key="${amp.id}-${index}-start" value="${esc(startValue)}"></td>
       <td><input aria-label="Durée de conduite" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="drive" data-row="${index}" data-focus-key="${amp.id}-${index}-drive" value="${esc(row.drive)}"></td>
       <td><input aria-label="Durée des autres tâches" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="other" data-row="${index}" data-focus-key="${amp.id}-${index}-other" value="${esc(row.other)}"></td>
       <td><input aria-label="Durée de repos" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="rest" data-row="${index}" data-focus-key="${amp.id}-${index}-rest" value="${esc(row.rest)}"></td>
-      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne">×</button></span></td>
+      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne">×</button></span><span class="drive-watch ${w.status}" data-drive-watch="${index}">${w.text}</span></td>
     </tr>`;
   }
-  function cardHtml(amp,index,sorted) {
+  function cardHtml(amp,index,sorted,watchMap) {
     const calc=calcAmplitude(amp);
     const interval=intervalInfo(sorted,index);
     const fees=allowanceTotal(amp);
     const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
-    const restBadge=interval ? `<span class="pill ${pillClass(interval.status)}">${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}</span>` : "";
-    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc)).join("");
+    const ampWatch=watchMap.get(amp.id)||{max:0};
+    const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}</span>` : "";
+    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i])).join("");
     const al=amp.allowances||{};
     return `<details class="amp-card" data-amp-card="${amp.id}">
       <summary>
@@ -406,15 +598,16 @@
         </div>
         <div class="amp-summary-right">
           ${restBadge}
+          ${ampWatchBadge(ampWatch)}
           <span class="pill neutral" data-summary-fees>${euro(fees)} frais</span>
-          <span class="pill neutral">${euro(pay)} paie</span>
+          <span class="pill neutral" data-summary-pay>${euro(pay)} base</span>
         </div>
       </summary>
       <div class="amp-body">
         <div class="muted">Saisis les durées au format <strong>HH:MM</strong> (ex. 01:25). L'heure de fin est calculée automatiquement : début + conduite + autres tâches + repos.</div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Début activité</th><th>Conduite</th><th>Autres tâches</th><th>Repos</th><th>Fin activité</th></tr></thead>
+            <thead><tr><th>Début activité</th><th>Conduite</th><th>Autres tâches</th><th>Repos</th><th>Fin activité / suivi 4h30</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
@@ -427,6 +620,7 @@
           <div class="mini-metric"><span>Autres tâches</span><strong data-metric="other">${durationText(calc.other)}</strong></div>
           <div class="mini-metric"><span>Repos dans l'amplitude</span><strong data-metric="rest">${durationText(calc.rest)}</strong></div>
           <div class="mini-metric"><span>Temps travaillé</span><strong data-metric="worked">${durationText(calc.worked)}</strong></div>
+          <div class="mini-metric"><span>Maximum continu</span><strong data-metric="driveMax">${durationText(ampWatch.max)}</strong></div>
         </div>
         <div class="allowance-area">
           <h3>Frais de déplacement de cette amplitude</h3>
@@ -457,26 +651,37 @@
       list.innerHTML=`<div class="empty"><strong>Aucune amplitude enregistrée</strong>Crée ta première amplitude avec la date et l'heure de début.</div>`;
       return;
     }
-    list.innerHTML=sorted.map((a,i)=>cardHtml(a,i,sorted)).join("");
+    const watchMap=computeDrivingWatch(sorted);
+    list.innerHTML=sorted.map((a,i)=>cardHtml(a,i,sorted,watchMap)).join("");
   }
   function refreshCards() {
     const sorted=sortedAmplitudes();
+    const watchMap=computeDrivingWatch(sorted);
     sorted.forEach((amp,index)=>{
       const card=document.querySelector(`[data-amp-card="${amp.id}"]`);
       if (!card) return;
       const calc=calcAmplitude(amp);
       const fees=allowanceTotal(amp);
       const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
+      const watch=watchMap.get(amp.id)||{rows:[],max:0};
       const sub=card.querySelector(".amp-subtitle");
       if (sub) sub.innerHTML=`Fin estimée ${timeText(calc.endTs)} · <span data-summary-work>${durationText(calc.worked)}</span> travaillées`;
       const feeEl=card.querySelector("[data-summary-fees]");
       if (feeEl) feeEl.textContent=`${euro(fees)} frais`;
-      const payPill=card.querySelector("summary .amp-summary-right .pill:last-child");
-      if (payPill) payPill.textContent=`${euro(pay)} paie`;
+      const payEl=card.querySelector("[data-summary-pay]");
+      if (payEl) payEl.textContent=`${euro(pay)} base`;
+      const ampWatchEl=card.querySelector("[data-drive-amp-watch]");
+      if (ampWatchEl) {
+        const status=watch.max>270?"red":watch.max>=270?"orange":watch.max>=255?"yellow":"green";
+        ampWatchEl.className=`pill ${status}`;
+        ampWatchEl.textContent=watch.max>270?"Dépassement 4h30":watch.max>=270?"Pause 4h30":watch.max>=255?"Bientôt 4h30":"4h30 · OK";
+      }
       ["drive","other","rest","worked"].forEach(k=>{
         const el=card.querySelector(`[data-metric="${k}"]`);
         if (el) el.textContent=durationText(calc[k]);
       });
+      const maxEl=card.querySelector('[data-metric="driveMax"]');
+      if(maxEl)maxEl.textContent=durationText(watch.max);
       const invalid=card.querySelector("[data-invalid-note]");
       if (invalid) invalid.textContent=calc.invalid?"Format invalide : utilise HH:MM.":"";
       calc.rows.forEach((r,i)=>{
@@ -486,6 +691,8 @@
         if (end) end.textContent=r.endClock;
         const start=tr.querySelector('[data-field="startTime"]');
         if (start && amp.rows[i].autoStart!==false && document.activeElement!==start) start.value=r.startClock;
+        const watchEl=tr.querySelector("[data-drive-watch]");
+        if(watchEl){const w=driveWatchText(watch.rows?.[i]);watchEl.className=`drive-watch ${w.status}`;watchEl.textContent=w.text;}
       });
       const feesTotal=card.querySelector("[data-fees-total]");
       if (feesTotal) feesTotal.textContent=euro(fees);
@@ -508,75 +715,296 @@
     if (!amp) return;
     amp.rows.push(newRow(""));
     saveState();
+    renderAmplitudes();
     const card=document.querySelector(`[data-amp-card="${ampId}"]`);
-    const tbody=card?.querySelector("tbody");
-    if (tbody) {
-      const calc=calcAmplitude(amp);
-      const i=amp.rows.length-1;
-      tbody.insertAdjacentHTML("beforeend",rowHtml(amp,amp.rows[i],i,calc));
-    } else renderAmplitudes();
-    refreshCards();
+    if(card)card.open=true;
+    renderSummary();renderBulletins();
+  }
+
+  function easterSunday(year) {
+    const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3);
+    const h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+    const month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
+    return new Date(year,month-1,day);
+  }
+  function frenchHolidaySet(year) {
+    const fixed=[`${year}-01-01`,`${year}-05-01`,`${year}-05-08`,`${year}-07-14`,`${year}-08-15`,`${year}-11-01`,`${year}-11-11`,`${year}-12-25`];
+    const easter=easterSunday(year);
+    const move=(days)=>{const d=new Date(easter);d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
+    return new Set([...fixed,move(1),move(39),move(50)]);
+  }
+  function isHoliday(dateString) {
+    const year=Number(dateString.slice(0,4));
+    const extras=String(state.settings.extraHolidayDates||"").split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);
+    return frenchHolidaySet(year).has(dateString)||extras.includes(dateString);
+  }
+  function overlapMinutes(a,b,c,d) { return Math.max(0,Math.min(b,d)-Math.max(a,c))/60000; }
+  function nightOverlapMinutes(startTs,endTs) {
+    if(endTs<=startTs)return 0;
+    const sm=parseClock(state.settings.nightStart), em=parseClock(state.settings.nightEnd);
+    if(sm===null||em===null||sm===em)return 0;
+    let total=0;
+    const first=new Date(dayStart(startTs));first.setDate(first.getDate()-1);
+    for(let d=new Date(first);d.getTime()<endTs;d.setDate(d.getDate()+1)){
+      const y=d.getFullYear(),m=d.getMonth(),day=d.getDate();
+      const ns=new Date(y,m,day,Math.floor(sm/60),sm%60).getTime();
+      const endDay=em<=sm?day+1:day;
+      const ne=new Date(y,m,endDay,Math.floor(em/60),em%60).getTime();
+      total+=overlapMinutes(startTs,endTs,ns,ne);
+    }
+    return Math.round(total);
+  }
+  function emptyBucket(date) { return {date,driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0}; }
+  function getDailyBuckets() {
+    const buckets={};
+    const get=date=>buckets[date]||(buckets[date]=emptyBucket(date));
+    function addWorkInterval(startTs,endTs,type) {
+      let cursor=startTs;
+      while(cursor<endTs){
+        const d=new Date(cursor);
+        const nextMidnight=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
+        const pieceEnd=Math.min(endTs,nextMidnight);
+        const date=localDate(cursor), mins=(pieceEnd-cursor)/60000;
+        const b=get(date);
+        if(type==="drive")b.driveMinutes+=mins;else b.otherMinutes+=mins;
+        b.nightMinutes+=nightOverlapMinutes(cursor,pieceEnd);
+        const weekday=new Date(`${date}T12:00:00`).getDay();
+        if(weekday===0)b.sundayMinutes+=mins;
+        if(isHoliday(date))b.holidayMinutes+=mins;
+        cursor=pieceEnd;
+      }
+    }
+    sortedAmplitudes().forEach(amp=>{
+      const c=calcAmplitude(amp);
+      c.rows.forEach(row=>{
+        if(row.drive>0)addWorkInterval(row.driveStartTs,row.driveEndTs,"drive");
+        if(row.other>0)addWorkInterval(row.otherStartTs,row.otherEndTs,"other");
+      });
+      const fee=allowanceTotal(amp);
+      if(fee)get(amp.date).fees+=fee;
+    });
+    return buckets;
+  }
+  function weekStart(dateString) {
+    const [y,m,d]=dateString.split("-").map(Number);
+    const date=new Date(y,m-1,d);
+    const day=(date.getDay()+6)%7;
+    date.setDate(date.getDate()-day);
+    return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
+  }
+  function periodRange(type,key) {
+    if(type==="week")return {start:key,end:addDays(key,7)};
+    const [y,m]=key.split("-").map(Number);
+    const start=`${y}-${String(m).padStart(2,"0")}-01`;
+    const endDate=new Date(y,m,1);
+    const end=`${endDate.getFullYear()}-${String(endDate.getMonth()+1).padStart(2,"0")}-${String(endDate.getDate()).padStart(2,"0")}`;
+    return {start,end};
+  }
+  function calculatePeriodPay(type,key,buckets=getDailyBuckets()) {
+    const {start,end}=periodRange(type,key);
+    const totals={driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0};
+    Object.values(buckets).forEach(b=>{
+      if(b.date>=start&&b.date<end){
+        Object.keys(totals).forEach(k=>totals[k]+=b[k]||0);
+      }
+    });
+    const workedMinutes=totals.driveMinutes+totals.otherMinutes;
+    const settings=state.settings;
+    const normalHours=type==="week"?(Number(settings.normalHoursMonth)||0)*12/52:(Number(settings.normalHoursMonth)||0);
+    const overtimeMinutes=Math.max(0,workedMinutes-normalHours*60);
+    const firstTierHours=type==="week"?(Number(settings.overtimeFirstTierHoursWeek)||0):(Number(settings.overtimeFirstTierHoursWeek)||0)*52/12;
+    const overtime1Minutes=Math.min(overtimeMinutes,firstTierHours*60);
+    const overtime2Minutes=Math.max(0,overtimeMinutes-overtime1Minutes);
+    const rate=Number(settings.hourlyRate)||0;
+    const basePay=workedMinutes/60*rate;
+    const overtimePremium=overtime1Minutes/60*rate*(Number(settings.overtimeTier1Percent)||0)/100 + overtime2Minutes/60*rate*(Number(settings.overtimeTier2Percent)||0)/100;
+    const nightPremium=totals.nightMinutes/60*rate*(Number(settings.nightPercent)||0)/100;
+    const sundayPremium=totals.sundayMinutes/60*rate*(Number(settings.sundayPercent)||0)/100;
+    const holidayPremium=totals.holidayMinutes/60*rate*(Number(settings.holidayPercent)||0)/100;
+    const premiums=overtimePremium+nightPremium+sundayPremium+holidayPremium;
+    return {
+      ...totals,workedMinutes,normalHours,overtimeMinutes,overtime1Minutes,overtime2Minutes,
+      basePay,overtimePremium,nightPremium,sundayPremium,holidayPremium,premiums,total:basePay+premiums+totals.fees,
+      start,end,type
+    };
+  }
+  function sumPayObjects(items) {
+    const keys=["driveMinutes","otherMinutes","nightMinutes","sundayMinutes","holidayMinutes","fees","workedMinutes","overtimeMinutes","overtime1Minutes","overtime2Minutes","basePay","overtimePremium","nightPremium","sundayPremium","holidayPremium","premiums","total"];
+    const out={};keys.forEach(k=>out[k]=0);
+    items.forEach(item=>keys.forEach(k=>out[k]+=item[k]||0));
+    return out;
+  }
+  function getPeriodKeys(type,buckets=getDailyBuckets()) {
+    const keys=new Set();
+    Object.values(buckets).forEach(b=>{
+      if((b.driveMinutes+b.otherMinutes+b.fees)>0)keys.add(type==="week"?weekStart(b.date):b.date.slice(0,7));
+    });
+    return [...keys].sort((a,b)=>b.localeCompare(a));
+  }
+  function periodLabel(type,key) {
+    const {start,end}=periodRange(type,key);
+    if(type==="week")return `Semaine du ${dateText(start)} au ${dateText(addDays(end,-1))}`;
+    const [y,m]=key.split("-").map(Number);
+    return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  }
+  function bulletinLines(p,type) {
+    const fmtHours=m=>durationText(m);
+    return [
+      ["Conduite",fmtHours(p.driveMinutes)],
+      ["Autres tâches",fmtHours(p.otherMinutes)],
+      ["Total travaillé",fmtHours(p.workedMinutes)],
+      ["Heures supplémentaires",fmtHours(p.overtimeMinutes)],
+      ["HS tranche 1",`${fmtHours(p.overtime1Minutes)} · ${euro(p.overtimePremium? p.overtime1Minutes/60*(Number(state.settings.hourlyRate)||0)*(Number(state.settings.overtimeTier1Percent)||0)/100:0)}`],
+      ["HS tranche 2",`${fmtHours(p.overtime2Minutes)} · ${euro(p.overtime2Minutes/60*(Number(state.settings.hourlyRate)||0)*(Number(state.settings.overtimeTier2Percent)||0)/100)}`],
+      ["Heures de nuit",`${fmtHours(p.nightMinutes)} · ${euro(p.nightPremium)}`],
+      ["Heures du dimanche",`${fmtHours(p.sundayMinutes)} · ${euro(p.sundayPremium)}`],
+      ["Heures jours fériés",`${fmtHours(p.holidayMinutes)} · ${euro(p.holidayPremium)}`],
+      ["Paie de base",euro(p.basePay)],
+      ["Majorations HS",euro(p.overtimePremium)],
+      ["Majoration nuit",euro(p.nightPremium)],
+      ["Majoration dimanche",euro(p.sundayPremium)],
+      ["Majoration jours fériés",euro(p.holidayPremium)],
+      ["Frais et indemnités",euro(p.fees)]
+    ];
+  }
+  function bulletinCardHtml(type,key,p) {
+    const title=periodLabel(type,key);
+    const lines=[
+      ["Temps travaillé",durationText(p.workedMinutes)],
+      ["Heures supplémentaires",durationText(p.overtimeMinutes)],
+      ["Paie de base",euro(p.basePay)],
+      ["Majorations HS",euro(p.overtimePremium)],
+      ["Majoration nuit",euro(p.nightPremium)],
+      ["Majoration dimanche",euro(p.sundayPremium)],
+      ["Majoration jours fériés",euro(p.holidayPremium)],
+      ["Frais",euro(p.fees)]
+    ];
+    return `<div class="bulletin-card">
+      <div class="bulletin-head"><div class="bulletin-title">${esc(title)}</div><div class="bulletin-total">${euro(p.total)}</div></div>
+      <div class="bulletin-grid">${lines.map(([label,value])=>`<div class="bulletin-line"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div>
+      <div class="bulletin-actions"><button class="secondary small" data-print-type="${type}" data-print-key="${key}">Imprimer le récapitulatif</button></div>
+    </div>`;
+  }
+  function renderBulletins() {
+    const buckets=getDailyBuckets();
+    const weeks=getPeriodKeys("week",buckets);
+    const months=getPeriodKeys("month",buckets);
+    $("#weeklyBulletins").innerHTML=weeks.length?weeks.map(key=>bulletinCardHtml("week",key,calculatePeriodPay("week",key,buckets))).join(""):`<div class="empty">Aucune semaine avec des heures ou des frais enregistrés.</div>`;
+    $("#monthlyBulletins").innerHTML=months.length?months.map(key=>bulletinCardHtml("month",key,calculatePeriodPay("month",key,buckets))).join(""):`<div class="empty">Aucun mois avec des heures ou des frais enregistrés.</div>`;
   }
   function renderSummary() {
     const filter=$("#periodFilter")?.value||"all";
-    let amps=sortedAmplitudes();
-    const now=new Date();
-    if (filter==="month") amps=amps.filter(a=>a.date.slice(0,7)===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`);
-    if (filter==="week") {
-      const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-      const day=(today.getDay()+6)%7;
-      const monday=new Date(today); monday.setDate(today.getDate()-day);
-      const next=new Date(monday); next.setDate(monday.getDate()+7);
-      amps=amps.filter(a=>{const d=new Date(`${a.date}T00:00:00`);return d>=monday&&d<next;});
+    const buckets=getDailyBuckets();
+    let pay;
+    if(filter==="month"){
+      const now=new Date(),key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+      pay=calculatePeriodPay("month",key,buckets);
+    }else if(filter==="week"){
+      const now=new Date(),date=localDate(now.getTime()),key=weekStart(date);
+      pay=calculatePeriodPay("week",key,buckets);
+    }else{
+      const weeks=getPeriodKeys("week",buckets).map(key=>calculatePeriodPay("week",key,buckets));
+      pay=sumPayObjects(weeks);
     }
-    let drive=0,other=0,insideRest=0,fees=0,pay=0;
-    amps.forEach(a=>{
-      const c=calcAmplitude(a); drive+=c.drive;other+=c.other;insideRest+=c.rest;
-      fees+=allowanceTotal(a);pay+=c.worked/60*(Number(state.settings.hourlyRate)||0);
+    const amps=sortedAmplitudes();
+    let shownAmps=amps;
+    const now=new Date();
+    if(filter==="month"){
+      const key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+      shownAmps=amps.filter(a=>a.date.slice(0,7)===key);
+    }
+    if(filter==="week"){
+      const start=weekStart(localDate(now.getTime())),end=addDays(start,7);
+      shownAmps=amps.filter(a=>a.date>=start&&a.date<end);
+    }
+    const watchMap=computeDrivingWatch(amps);
+    let maxContinuous=0,overruns=0;
+    shownAmps.forEach(a=>{
+      const w=watchMap.get(a.id);
+      if(w){maxContinuous=Math.max(maxContinuous,w.max);w.rows.forEach(r=>{if(r?.exceeded)overruns++;});}
     });
-    const worked=drive+other;
     const cards=[
-      ["Conduite",durationText(drive),"Temps de conduite saisi"],
-      ["Autres tâches",durationText(other),"Chargement, déchargement, travail"],
-      ["Temps travaillé",durationText(worked),"Conduite + autres tâches"],
-      ["Repos dans les amplitudes",durationText(insideRest),"Repos saisi dans les lignes"],
-      ["Frais de déplacement",euro(fees),"Indemnités et autres frais cochés"],
-      ["Paie de base estimée",euro(pay),"Hors majorations et primes"]
+      ["Conduite",durationText(pay.driveMinutes),"Temps de conduite saisi"],
+      ["Autres tâches",durationText(pay.otherMinutes),"Chargement, déchargement, travail"],
+      ["Temps travaillé",durationText(pay.workedMinutes),"Conduite + autres tâches"],
+      ["Heures supplémentaires",durationText(pay.overtimeMinutes),"Selon le seuil réglé"],
+      ["Conduite continue max",durationText(maxContinuous),`${overruns} dépassement(s) de 4h30 détecté(s)`],
+      ["Paie de base",euro(pay.basePay),"Toutes les heures travaillées au taux horaire"],
+      ["Majorations heures supp.",euro(pay.overtimePremium),"Complément sur les heures supplémentaires"],
+      ["Majoration de nuit",euro(pay.nightPremium),`${durationText(pay.nightMinutes)} de nuit`],
+      ["Majoration dimanche",euro(pay.sundayPremium),`${durationText(pay.sundayMinutes)} le dimanche`],
+      ["Majoration jours fériés",euro(pay.holidayPremium),`${durationText(pay.holidayMinutes)} les jours fériés`],
+      ["Frais et indemnités",euro(pay.fees),"Repas, découchers et autres frais"],
+      ["TOTAL ESTIMÉ PAIE + FRAIS",euro(pay.total),"Avant cotisations et retenues"]
     ];
     $("#summaryGrid").innerHTML=cards.map(c=>`<div class="summary-card"><div class="label">${c[0]}</div><div class="value">${c[1]}</div><div class="hint">${c[2]}</div></div>`).join("");
-    const all=sortedAmplitudes();
+
     const intervals=[];
-    for(let i=1;i<all.length;i++){
-      const info=intervalInfo(all,i);
-      if (!info) continue;
-      const previous=all[i-1], current=all[i];
-      intervals.push({info,previous,current});
+    for(let i=1;i<amps.length;i++){
+      const info=intervalInfo(amps,i);
+      if(info)intervals.push({info,previous:amps[i-1],current:amps[i]});
     }
-    const selectedIds=new Set(amps.map(a=>a.id));
+    const selectedIds=new Set(shownAmps.map(a=>a.id));
     const shown=intervals.filter(x=>selectedIds.has(x.current.id));
-    $("#restList").innerHTML=shown.length?shown.map(x=>`
-      <div class="rest-item ${x.info.status}">
-        <div><div class="rest-name">${x.info.label} · ${durationText(x.info.mins)}</div>
-        <div class="rest-desc">Entre le ${dateText(x.previous.date)} (fin ${timeText(calcAmplitude(x.previous).endTs)}) et le ${dateText(x.current.date)} (début ${x.current.startTime}) · ${x.info.description}</div></div>
-        <span class="pill ${pillClass(x.info.status)}">${x.info.status==="green"?"OK":x.info.status==="orange"?"À surveiller":x.info.status==="red"?"Insuffisant":"À vérifier"}</span>
-      </div>`).join(""):`<div class="empty">Pas encore de repos entre deux amplitudes à calculer pour cette période.</div>`;
+    $("#restList").innerHTML=shown.length?shown.map(x=>{
+      const info=x.info;
+      let badgeText=info.statusText||(info.status==="green"?"Normal":info.status==="orange"?"Réduit":info.status==="red"?"Insuffisant":"À vérifier");
+      return `<div class="rest-item ${info.status}">
+        <div><div class="rest-name">${info.label} · ${durationText(info.mins)}</div>
+        <div class="rest-desc">Entre le ${dateText(x.previous.date)} (fin ${timeText(calcAmplitude(x.previous).endTs)}) et le ${dateText(x.current.date)} (début ${x.current.startTime}) · ${info.description}</div></div>
+        <span class="pill ${pillClass(info.status)}">${badgeText}</span>
+      </div>`;
+    }).join(""):`<div class="empty">Pas encore de repos entre deux amplitudes à calculer pour cette période.</div>`;
   }
   function renderSettings() {
-    $("#hourlyRate").value=state.settings.hourlyRate;
-    $("#mealRate").value=state.settings.mealRate;
-    $("#overnightRate").value=state.settings.overnightRate;
-    $("#snackRate").value=state.settings.snackRate;
+    Object.keys(DEFAULTS.settings).forEach(key=>{
+      const el=$("#"+key);
+      if(el)el.value=state.settings[key]??DEFAULTS.settings[key];
+    });
   }
-  function renderAll() { renderAmplitudes(); renderSummary(); renderSettings(); }
+  function renderAll() { renderAmplitudes(); renderSummary(); renderBulletins(); renderSettings(); }
   function getAmp(id) { return state.amplitudes.find(a=>a.id===id); }
+
+  function buildPrintHtml(type,key) {
+    const p=calculatePeriodPay(type,key);
+    const title=periodLabel(type,key);
+    const rows=[
+      ["Heures de conduite",durationText(p.driveMinutes)],
+      ["Autres tâches",durationText(p.otherMinutes)],
+      ["Total heures travaillées",durationText(p.workedMinutes)],
+      ["Seuil normal de la période",`${p.normalHours.toFixed(2).replace(".",",")} h`],
+      ["Heures supplémentaires",durationText(p.overtimeMinutes)],
+      [`HS tranche 1 (+${Number(state.settings.overtimeTier1Percent)||0} %)`,durationText(p.overtime1Minutes)],
+      [`HS tranche 2 (+${Number(state.settings.overtimeTier2Percent)||0} %)`,durationText(p.overtime2Minutes)],
+      ["Heures de nuit",durationText(p.nightMinutes)],
+      ["Heures du dimanche",durationText(p.sundayMinutes)],
+      ["Heures des jours fériés",durationText(p.holidayMinutes)],
+      ["Paie de base",euro(p.basePay)],
+      ["Majoration heures supplémentaires",euro(p.overtimePremium)],
+      [`Majoration nuit (+${Number(state.settings.nightPercent)||0} %)`,euro(p.nightPremium)],
+      [`Majoration dimanche (+${Number(state.settings.sundayPercent)||0} %)`,euro(p.sundayPremium)],
+      [`Majoration jours fériés (+${Number(state.settings.holidayPercent)||0} %)`,euro(p.holidayPremium)],
+      ["Frais et indemnités",euro(p.fees)]
+    ];
+    return `<h1>Chrono SPL – Récapitulatif estimatif</h1><div class="print-sub">${esc(title)} · Généré le ${new Date().toLocaleDateString("fr-FR")}</div><table><thead><tr><th>Élément</th><th>Valeur</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</tbody></table><div class="print-total">Total estimé paie + frais : ${euro(p.total)}</div><div class="print-note">Document de suivi personnel, non officiel. Les heures supplémentaires et les majorations doivent être vérifiées selon le contrat, la classification et l'accord applicable. Les frais ne constituent pas du salaire. Cotisations et retenues non calculées.</div>`;
+  }
+  function printBulletin(type,key) {
+    $("#printArea").innerHTML=buildPrintHtml(type,key);
+    document.body.classList.add("printing");
+    window.print();
+  }
+  window.addEventListener("afterprint",()=>{
+    document.body.classList.remove("printing");
+    $("#printArea").innerHTML="";
+  });
 
   $("#newAmplitudeForm").addEventListener("submit",e=>{
     e.preventDefault();
     const date=$("#ampDate").value, startTime=$("#ampStart").value;
-    if(!date||!startTime) return;
+    if(!date||!startTime)return;
     const amp={id:uid(),date,startTime,rows:[newRow("")],allowances:{lunch:false,dinner:false,snack:false,overnight:false,other:0}};
     state.amplitudes.push(amp);
-    saveState(); renderAmplitudes(); renderSummary();
+    saveState();renderAmplitudes();renderSummary();renderBulletins();
     const card=document.querySelector(`[data-amp-card="${amp.id}"]`);
     if(card){card.open=true;card.scrollIntoView({behavior:"smooth",block:"center"});}
   });
@@ -584,55 +1012,53 @@
   $("#amplitudeList").addEventListener("input",e=>{
     const el=e.target;
     const card=el.closest("[data-amp-card]");
-    if(!card) return;
+    if(!card)return;
     const amp=getAmp(card.dataset.ampCard);
-    if(!amp) return;
+    if(!amp)return;
     const field=el.dataset.field;
     if(field){
       const row=amp.rows[Number(el.dataset.row)];
-      if(!row) return;
+      if(!row)return;
       if(field==="startTime"){row.startTime=el.value;row.autoStart=false;}
       else row[field]=el.value;
-      saveState(); refreshCards();
+      saveState();refreshCards();
     }
     const allowance=el.dataset.allowance;
-    if(allowance==="other"){amp.allowances.other=el.value;saveState();refreshCards();renderSummary();}
+    if(allowance==="other"){amp.allowances.other=el.value;saveState();refreshCards();renderSummary();renderBulletins();}
   });
   $("#amplitudeList").addEventListener("change",e=>{
     const el=e.target;
     const card=el.closest("[data-amp-card]");
-    if(!card) return;
+    if(!card)return;
     const amp=getAmp(card.dataset.ampCard);
-    if(!amp) return;
+    if(!amp)return;
     const allowance=el.dataset.allowance;
-    if(allowance && allowance!=="other"){
-      amp.allowances[allowance]=el.checked;saveState();refreshCards();renderSummary();return;
+    if(allowance&&allowance!=="other"){
+      amp.allowances[allowance]=el.checked;saveState();refreshCards();renderSummary();renderBulletins();return;
     }
     if(el.classList.contains("duration-input")){
       const rowIndex=Number(el.dataset.row);
       const row=amp.rows[rowIndex];
-      if(!row) return;
+      if(!row)return;
       const values=[row.drive,row.other,row.rest].map(parseDuration);
-      if(rowIndex===amp.rows.length-1 && values.some(v=>v!==null&&v>0)){
-        addRow(amp.id);
-      }
-      refreshCards();renderSummary();
+      if(rowIndex===amp.rows.length-1&&values.some(v=>v!==null&&v>0))addRow(amp.id);
+      refreshCards();renderSummary();renderBulletins();
     }
-    if(el.dataset.field==="startTime"){refreshCards();renderSummary();}
+    if(el.dataset.field==="startTime"){refreshCards();renderSummary();renderBulletins();}
   });
   $("#amplitudeList").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-action]");
-    if(!btn) return;
+    if(!btn)return;
     const card=btn.closest("[data-amp-card]");
-    if(!card) return;
+    if(!card)return;
     const amp=getAmp(card.dataset.ampCard);
-    if(!amp) return;
+    if(!amp)return;
     const action=btn.dataset.action;
     if(action==="add-row"){addRow(amp.id);return;}
     if(action==="remove-row"){
       const i=Number(btn.dataset.row);
       if(amp.rows.length<=1){alert("Une amplitude doit conserver au moins une ligne.");return;}
-      amp.rows.splice(i,1);saveState();renderAmplitudes();renderSummary();
+      amp.rows.splice(i,1);saveState();renderAmplitudes();renderSummary();renderBulletins();
       const updated=document.querySelector(`[data-amp-card="${amp.id}"]`);if(updated)updated.open=true;
     }
     if(action==="delete-amp"){
@@ -641,11 +1067,26 @@
       saveState();renderAll();
     }
   });
+  $("#weeklyBulletins").addEventListener("click",e=>{
+    const btn=e.target.closest("button[data-print-type]");
+    if(btn)printBulletin(btn.dataset.printType,btn.dataset.printKey);
+  });
+  $("#monthlyBulletins").addEventListener("click",e=>{
+    const btn=e.target.closest("button[data-print-type]");
+    if(btn)printBulletin(btn.dataset.printType,btn.dataset.printKey);
+  });
 
-  ["hourlyRate","mealRate","overnightRate","snackRate"].forEach(id=>{
+  const numericSettings=["hourlyRate","normalHoursMonth","overtimeFirstTierHoursWeek","overtimeTier1Percent","overtimeTier2Percent","nightPercent","sundayPercent","holidayPercent","mealRate","overnightRate","snackRate"];
+  numericSettings.forEach(id=>{
     $("#"+id).addEventListener("input",e=>{
       state.settings[id]=Math.max(0,Number(e.target.value)||0);
-      saveState();refreshCards();renderSummary();
+      saveState();refreshCards();renderSummary();renderBulletins();
+    });
+  });
+  ["nightStart","nightEnd","extraHolidayDates"].forEach(id=>{
+    $("#"+id).addEventListener("input",e=>{
+      state.settings[id]=e.target.value;
+      saveState();renderSummary();renderBulletins();
     });
   });
   $("#periodFilter").addEventListener("change",renderSummary);
@@ -653,6 +1094,7 @@
     $$("nav button").forEach(b=>b.classList.toggle("active",b===btn));
     $$(".tab").forEach(t=>t.classList.toggle("active",t.id===`tab-${btn.dataset.tab}`));
     if(btn.dataset.tab==="synthese")renderSummary();
+    if(btn.dataset.tab==="bulletins")renderBulletins();
   }));
 
   function download(name,content,type) {
@@ -666,7 +1108,7 @@
   }
   function csvCell(v){return `"${String(v??"").replace(/"/g,'""')}"`;}
   function exportCsv(){
-    const rows=[["Date","Début amplitude","Fin amplitude","Conduite (h)","Autres tâches (h)","Repos dans amplitude (h)","Temps travaillé (h)","Paie estimée (€)","Frais (€)"]];
+    const rows=[["Date","Début amplitude","Fin amplitude","Conduite (h)","Autres tâches (h)","Repos dans amplitude (h)","Temps travaillé (h)","Paie de base (€)","Frais (€)"]];
     sortedAmplitudes().forEach(a=>{
       const c=calcAmplitude(a);
       rows.push([a.date,a.startTime,timeText(c.endTs),(c.drive/60).toFixed(2),(c.other/60).toFixed(2),(c.rest/60).toFixed(2),(c.worked/60).toFixed(2),(c.worked/60*(Number(state.settings.hourlyRate)||0)).toFixed(2),allowanceTotal(a).toFixed(2)]);
@@ -706,7 +1148,7 @@
     await deferredInstallPrompt.userChoice;
     deferredInstallPrompt=null;$("#installBtn").classList.add("hidden");
   });
-  if("serviceWorker" in navigator && location.protocol!=="file:"){
+  if("serviceWorker" in navigator&&location.protocol!=="file:"){
     window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
   }
 })();

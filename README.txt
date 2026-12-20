@@ -1,4 +1,4 @@
-# Chrono SPL – PWA
+# Chrono SPL – PWA version 2.0
 
 ## Contenu
 - `index.html` : application
@@ -11,15 +11,25 @@ Une PWA doit être servie depuis une adresse HTTPS (ou depuis `localhost` pour l
 Tu peux publier le contenu de ce dossier sur GitHub Pages, Netlify ou un autre hébergement HTTPS.
 Ensuite, ouvre l'adresse depuis Chrome/Edge/Opera et utilise le menu du navigateur « Installer l'application » ou « Ajouter à l'écran d'accueil ».
 
-## Fonctionnement
-- Les données sont enregistrées localement dans le navigateur de l'appareil.
-- Utilise régulièrement « Sauvegarde » ou l'export JSON pour conserver une copie.
-- L'import JSON remplace les données locales.
-- Les durées de chrono se saisissent au format `HH:MM`.
-- L'heure de fin de chaque ligne est calculée automatiquement : début + conduite + autres tâches + repos.
-- Le repos entre deux amplitudes est calculé entre la fin de la précédente et le début de la suivante.
-- La paie estimée = (conduite + autres tâches) × taux horaire.
-- Les indemnités sont cochées manuellement par amplitude. Les montants sont modifiables dans Réglages.
+## Fonctionnalités
+- Saisie des amplitudes et des lignes de conduite, autres tâches et repos.
+- Calcul des heures de conduite, autres tâches, repos et temps travaillé.
+- Suivi de la conduite continue : pause de 45 minutes ou fractionnement 15 + 30 minutes.
+- Classement des repos journaliers normaux/réduits et des repos hebdomadaires normaux/réduits, avec le manque à compenser jusqu'à 45 heures.
+- Calcul estimatif des heures supplémentaires à partir du nombre d'heures normales mensuelles réglé par l'utilisateur.
+- Majoration configurable des heures supplémentaires, du travail de nuit, du dimanche et des jours fériés.
+- Reconnaissance automatique des jours fériés nationaux français ; dates supplémentaires saisissables dans les réglages.
+- Récapitulatifs de paie hebdomadaires et mensuels, imprimables.
+- Synthèse du total estimé : paie de base + majorations + frais et indemnités.
+- Export JSON et CSV ; import de sauvegarde.
+- Fonctionnement hors connexion après installation.
 
-## Limites de la version 1.0
-La paie est une estimation de base : pas de calcul automatique des heures supplémentaires, majorations de nuit/dimanche/jours fériés, primes, congés ou cotisations. Les indemnités doivent être cochées selon les règles de l'entreprise et le barème applicable.
+## Calcul de paie : limites importantes
+Les heures supplémentaires hebdomadaires sont estimées en convertissant le seuil mensuel en seuil hebdomadaire. Le récapitulatif mensuel applique le seuil mensuel saisi. Cette méthode facilite le suivi mais ne remplace pas le décompte officiel de l'entreprise, qui peut dépendre de la classification du conducteur, d'une période de référence trimestrielle ou d'un accord collectif.
+
+Le taux horaire, les heures normales mensuelles, les tranches et taux de majoration sont modifiables. Les majorations nuit, dimanche et jours fériés sont à régler selon les dispositions réellement applicables. Les frais sont saisis manuellement et ne constituent pas du salaire.
+
+Le suivi 4h30 est indicatif : il dépend de l'exactitude des heures et pauses saisies. Il ne remplace pas le chronotachygraphe.
+
+## Données
+Les données restent dans le stockage local du navigateur et ne sont pas envoyées sur un serveur. Utilise régulièrement l'export JSON pour conserver une sauvegarde.
