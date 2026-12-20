@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10233f">
+  <meta name="description" content="Suivi des amplitudes, du chrono, des repos, des indemnités et de la paie pour conducteur SPL.">
+  <title>Chrono SPL – Suivi conducteur</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <style>
+    :root {
+      --navy:#10233f; --navy2:#19385f; --blue:#2563eb; --bg:#f3f6fb;
+      --card:#fff; --text:#172033; --muted:#68758a; --line:#e2e8f0;
+      --green:#166534; --green-bg:#dcfce7; --orange:#9a3412; --orange-bg:#ffedd5;
+      --red:#991b1b; --red-bg:#fee2e2; --yellow:#854d0e; --yellow-bg:#fef9c3;
+      --shadow:0 8px 24px rgba(15,35,65,.07);
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; }
+    header { background:linear-gradient(120deg,var(--navy),var(--navy2)); color:white; padding:18px max(16px,calc((100vw - 1180px)/2)); }
+    .headrow { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .logo { width:42px;height:42px;border-radius:13px;background:#fff;color:var(--navy);display:grid;place-items:center;font-weight:900;letter-spacing:-1px; }
+    h1 { font-size:21px; margin:0; letter-spacing:-.4px; }
+    .subtitle { color:#c8d6e8;font-size:12px;margin-top:3px; }
+    .head-actions { display:flex;gap:8px;align-items:center; }
+    .head-actions button { background:#ffffff18;color:#fff;border:1px solid #ffffff3b; }
+    nav { display:flex;gap:7px;max-width:1180px;margin:17px auto 0;padding:0 16px; }
+    nav button { border:0;background:#ffffff16;color:#dce7f5;padding:10px 15px;border-radius:10px;font-weight:700;cursor:pointer; }
+    nav button.active { background:#fff;color:var(--navy); }
+    main { max-width:1180px;margin:22px auto;padding:0 16px 48px; }
+    .tab { display:none; } .tab.active { display:block; }
+    .section-head { display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 14px; }
+    h2 { font-size:19px;margin:0 0 4px;letter-spacing:-.3px; }
+    h3 { font-size:15px;margin:0; }
+    .muted { color:var(--muted);font-size:13px; }
+    .card { background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:var(--shadow);margin-bottom:14px; }
+    .form-grid { display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end; }
+    label { display:block;font-size:12px;font-weight:750;color:#475569;margin-bottom:6px; }
+    input,select { width:100%;min-height:42px;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;background:#fff;color:var(--text);font:inherit;font-size:14px; }
+    input:focus,select:focus { outline:3px solid #bfdbfe;border-color:#60a5fa; }
+    input[type=checkbox] { width:17px;min-height:17px;accent-color:var(--blue); }
+    button { border:0;border-radius:10px;padding:10px 14px;background:var(--blue);color:white;font-weight:750;font-size:13px;cursor:pointer; }
+    button:hover { filter:brightness(.96); }
+    button.secondary { background:#e8eef7;color:#233b5d; }
+    button.danger { background:#fee2e2;color:#991b1b; }
+    button.small { padding:7px 10px;font-size:12px; }
+    button:disabled { opacity:.5;cursor:not-allowed; }
+    .toolbar { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
+    .amplitude-list { display:grid;gap:12px; }
+    details.amp-card { background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);overflow:hidden; }
+    details.amp-card[open] { border-color:#cbd5e1; }
+    details.amp-card summary { list-style:none;cursor:pointer;padding:15px 17px;display:flex;align-items:center;justify-content:space-between;gap:12px; }
+    details.amp-card summary::-webkit-details-marker { display:none; }
+    .amp-summary-main { min-width:0; }
+    .amp-title { font-weight:850;font-size:15px; }
+    .amp-subtitle { color:var(--muted);font-size:12px;margin-top:4px; }
+    .amp-summary-right { display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end; }
+    .pill { display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800;white-space:nowrap; }
+    .pill.neutral { background:#edf2f7;color:#475569; }
+    .pill.green { background:var(--green-bg);color:var(--green); }
+    .pill.orange { background:var(--orange-bg);color:var(--orange); }
+    .pill.red { background:var(--red-bg);color:var(--red); }
+    .pill.yellow { background:var(--yellow-bg);color:var(--yellow); }
+    .amp-body { border-top:1px solid var(--line);padding:15px 17px 17px; }
+    .table-wrap { overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:12px 0; }
+    table { border-collapse:collapse;width:100%;min-width:730px;font-size:13px; }
+    th { text-align:left;background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:10px 9px; }
+    td { padding:8px 9px;border-top:1px solid var(--line);vertical-align:middle; }
+    td input { min-width:82px;min-height:37px;padding:7px 8px;font-variant-numeric:tabular-nums; }
+    td:first-child input { min-width:105px; }
+    .end-cell { font-weight:800;color:#1d4ed8;font-variant-numeric:tabular-nums;white-space:nowrap; }
+    .row-actions { display:inline-flex;gap:5px;margin-left:8px; }
+    .row-actions button { padding:4px 7px;font-size:11px; }
+    .amp-metrics { display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0; }
+    .mini-metric { background:#f8fafc;border:1px solid #edf1f6;border-radius:11px;padding:10px; }
+    .mini-metric span { display:block;color:var(--muted);font-size:11px;margin-bottom:4px; }
+    .mini-metric strong { font-size:15px;font-variant-numeric:tabular-nums; }
+    .allowance-area { background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px; }
+    .allowance-grid { display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px; }
+    .checkline { display:flex;align-items:center;gap:7px;font-size:13px;color:#334155;margin:4px 0; }
+    .allowance-total { display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-weight:850; }
+    .note-row { display:grid;grid-template-columns:1fr 160px;gap:10px;margin-top:10px; }
+    .summary-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0; }
+    .summary-card { background:#fff;border:1px solid var(--line);border-radius:15px;padding:15px;box-shadow:var(--shadow); }
+    .summary-card .label { color:var(--muted);font-size:12px;font-weight:700;margin-bottom:7px; }
+    .summary-card .value { font-size:25px;font-weight:900;letter-spacing:-.7px;font-variant-numeric:tabular-nums; }
+    .summary-card .hint { color:var(--muted);font-size:11px;margin-top:5px; }
+    .rest-list { display:grid;gap:8px; }
+    .rest-item { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:#fff; }
+    .rest-item.red { background:var(--red-bg);border-color:#fecaca; }
+    .rest-item.orange { background:var(--orange-bg);border-color:#fed7aa; }
+    .rest-item.green { background:var(--green-bg);border-color:#bbf7d0; }
+    .rest-item.yellow { background:var(--yellow-bg);border-color:#fde68a; }
+    .rest-name { font-weight:800;font-size:13px; }
+    .rest-desc { font-size:11px;color:#526174;margin-top:3px; }
+    .settings-grid { display:grid;grid-template-columns:repeat(2,1fr);gap:12px; }
+    .setting { background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px; }
+    .setting input { max-width:220px; }
+    .notice { padding:12px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:12px;line-height:1.5;margin:12px 0; }
+    .warning { padding:12px 14px;border-radius:12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:12px;line-height:1.5;margin:12px 0; }
+    .empty { text-align:center;padding:30px 16px;color:var(--muted);border:1px dashed #cbd5e1;border-radius:14px;background:#fff; }
+    .empty strong { display:block;color:var(--text);margin-bottom:5px; }
+    .footer-note { text-align:center;color:#8a96a8;font-size:11px;margin-top:24px; }
+    .hidden { display:none!important; }
+    @media (max-width:760px) {
+      header { padding:15px 14px 0; }
+      nav { padding:0 14px;overflow-x:auto; }
+      nav button { white-space:nowrap; }
+      main { padding:0 12px 35px;margin-top:16px; }
+      .form-grid { grid-template-columns:1fr 1fr; }
+      .form-grid button { grid-column:1/-1;width:100%; }
+      .amp-metrics { grid-template-columns:repeat(2,1fr); }
+      .summary-grid { grid-template-columns:repeat(2,1fr); }
+      .summary-card .value { font-size:21px; }
+      .allowance-grid { grid-template-columns:repeat(2,1fr); }
+      .settings-grid { grid-template-columns:1fr; }
+      .note-row { grid-template-columns:1fr; }
+      .head-actions button .long { display:none; }
+      details.amp-card summary { align-items:flex-start; }
+    }
+    @media (max-width:430px) {
+      .summary-grid { grid-template-columns:1fr 1fr;gap:8px; }
+      .summary-card { padding:12px; }
+      .summary-card .value { font-size:18px; }
+      .amp-summary-right { max-width:120px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="headrow">
+    <div class="brand">
+      <div class="logo">SPL</div>
+      <div>
+        <h1>Chrono SPL</h1>
+        <div class="subtitle">Heures · repos · indemnités · paie</div>
+      </div>
+    </div>
+    <div class="head-actions">
+      <button id="installBtn" class="hidden">⬇ <span class="long">Installer</span></button>
+      <button id="exportBtn" title="Exporter une sauvegarde">⇩ <span class="long">Sauvegarde</span></button>
+    </div>
+  </div>
+  <nav>
+    <button class="active" data-tab="saisie">Saisie chrono</button>
+    <button data-tab="synthese">Synthèse</button>
+    <button data-tab="reglages">Réglages</button>
+  </nav>
+</header>
+
+<main>
+  <section id="tab-saisie" class="tab active">
+    <div class="section-head">
+      <div>
+        <h2>Nouvelle amplitude</h2>
+        <div class="muted">Saisis le début de l'amplitude, puis ajoute tes périodes de chrono.</div>
+      </div>
+    </div>
+    <div class="card">
+      <form id="newAmplitudeForm" class="form-grid">
+        <div>
+          <label for="ampDate">Date de début</label>
+          <input id="ampDate" type="date" required>
+        </div>
+        <div>
+          <label for="ampStart">Heure de début d'amplitude</label>
+          <input id="ampStart" type="time" required>
+        </div>
+        <button type="submit">＋ Créer l'amplitude</button>
+      </form>
+    </div>
+    <div class="section-head">
+      <div>
+        <h2>Mes amplitudes</h2>
+        <div class="muted">Chaque ligne calcule automatiquement son heure de fin à partir des durées saisies.</div>
+      </div>
+      <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
+    </div>
+    <div id="amplitudeList" class="amplitude-list"></div>
+  </section>
+
+  <section id="tab-synthese" class="tab">
+    <div class="section-head">
+      <div>
+        <h2>Synthèse des heures et de la paie</h2>
+        <div class="muted">Les heures payées comprennent la conduite et les autres tâches, hors repos.</div>
+      </div>
+      <div style="min-width:155px">
+        <label for="periodFilter">Période</label>
+        <select id="periodFilter">
+          <option value="all">Tout l'historique</option>
+          <option value="month">Ce mois-ci</option>
+          <option value="week">Cette semaine</option>
+        </select>
+      </div>
+    </div>
+    <div id="summaryGrid" class="summary-grid"></div>
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <h3>Repos entre les amplitudes</h3>
+          <div class="muted">Calculé entre la fin d'une amplitude et le début de la suivante.</div>
+        </div>
+      </div>
+      <div id="restList" class="rest-list"></div>
+    </div>
+    <div class="notice">
+      La paie affichée est une estimation de base : heures de conduite + autres tâches × taux horaire. Elle n'intègre pas automatiquement les heures supplémentaires, majorations, primes, congés, retenues ou cotisations.
+    </div>
+  </section>
+
+  <section id="tab-reglages" class="tab">
+    <div class="section-head">
+      <div>
+        <h2>Réglages des calculs</h2>
+        <div class="muted">Tu peux modifier ces montants à tout moment.</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Paie</h3>
+      <div class="settings-grid" style="margin-top:12px">
+        <div class="setting">
+          <label for="hourlyRate">Taux horaire (€ / heure)</label>
+          <input id="hourlyRate" type="number" min="0" step="0.01" value="12.50">
+          <div class="muted" style="margin-top:6px">Valeur initiale : 12,50 €/h.</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Indemnités et frais de déplacement</h3>
+      <div class="muted" style="margin:5px 0 12px">Montants modifiables selon ton entreprise et le barème qui t'est applicable.</div>
+      <div class="settings-grid">
+        <div class="setting">
+          <label for="mealRate">Indemnité par repas (€)</label>
+          <input id="mealRate" type="number" min="0" step="0.01">
+        </div>
+        <div class="setting">
+          <label for="overnightRate">Supplément découcher (€)</label>
+          <input id="overnightRate" type="number" min="0" step="0.01">
+        </div>
+        <div class="setting">
+          <label for="snackRate">Casse-croûte (€)</label>
+          <input id="snackRate" type="number" min="0" step="0.01">
+        </div>
+      </div>
+      <div class="warning">
+        Les valeurs initiales repas/découcher sont indicatives et doivent être vérifiées avec ton employeur et le barème applicable. Ici, le découcher est traité comme un supplément séparé du ou des repas : si ton entreprise utilise un forfait global qui inclut déjà les repas, adapte les montants pour éviter un double comptage.
+      </div>
+    </div>
+    <div class="card">
+      <h3>Sauvegarde et données</h3>
+      <p class="muted">Les données restent dans le stockage local de ce navigateur. Elles ne sont pas envoyées sur un serveur. Pense à exporter une sauvegarde pour les transférer vers un autre appareil.</p>
+      <div class="toolbar">
+        <button id="exportJson" class="secondary">Exporter mes données (JSON)</button>
+        <button id="exportCsv" class="secondary">Exporter le récapitulatif (CSV)</button>
+        <label class="secondary" style="display:inline-flex;align-items:center;gap:8px;padding:10px 13px;border-radius:10px;cursor:pointer;margin:0;font-size:13px">
+          Importer une sauvegarde
+          <input id="importFile" type="file" accept="application/json,.json" style="display:none">
+        </label>
+        <button id="clearData" class="danger">Effacer toutes les données</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer-note">Chrono SPL · Version 1.0 · Fonctionne hors connexion après installation</div>
+</main>
+
+<script>
+(() => {
+  const STORAGE_KEY = "chrono-spl-v1";
+  const DEFAULTS = {
+    settings: { hourlyRate: 12.5, mealRate: 16.85, overnightRate: 37.03, snackRate: 0 },
+    amplitudes: []
+  };
+  let state = loadState();
+  let deferredInstallPrompt = null;
+
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => [...root.querySelectorAll(sel)];
+  const uid = () => Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const euro = n => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(Number(n)||0);
+  const parseDuration = value => {
+    const s = String(value ?? "").trim();
+    if (!s) return 0;
+    const m = s.match(/^(\d{1,3}):([0-5]\d)$/);
+    if (!m) return null;
+    return Number(m[1])*60 + Number(m[2]);
+  };
+  const durationText = mins => {
+    mins = Math.max(0, Math.round(Number(mins)||0));
+    const h = Math.floor(mins/60), m = mins%60;
+    return `${String(h).padStart(2,"0")}h${String(m).padStart(2,"0")}`;
+  };
+  const timeText = ts => {
+    const d = new Date(ts);
+    return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  };
+  const dateText = value => {
+    if (!value) return "";
+    const [y,m,d] = value.split("-").map(Number);
+    return new Date(y,m-1,d).toLocaleDateString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"});
+  };
+  const dateTime = (date,time) => new Date(`${date}T${time || "00:00"}:00`).getTime();
+  const localDate = ts => {
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  };
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULTS);
+      const parsed = JSON.parse(raw);
+      return {
+        settings: {...DEFAULTS.settings, ...(parsed.settings||{})},
+        amplitudes: Array.isArray(parsed.amplitudes) ? parsed.amplitudes : []
+      };
+    } catch { return structuredClone(DEFAULTS); }
+  }
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const badge = $("#savedStatus");
+    if (badge) badge.textContent = "● Enregistré sur cet appareil";
+  }
+  function newRow(startTime="") {
+    return { id:uid(), startTime, autoStart:true, drive:"", other:"", rest:"" };
+  }
+  function calcAmplitude(amp) {
+    const ampStart = dateTime(amp.date, amp.startTime);
+    let cursor = ampStart;
+    let drive=0, other=0, rest=0, invalid=false;
+    const rows = (amp.rows||[]).map((row,index) => {
+      let startTs;
+      if (row.autoStart !== false) {
+        startTs = index === 0 ? ampStart : cursor;
+      } else {
+        const cDate = new Date(cursor);
+        const [hh,mm] = (row.startTime||timeText(cursor)).split(":").map(Number);
+        startTs = new Date(cDate.getFullYear(),cDate.getMonth(),cDate.getDate(),hh||0,mm||0,0).getTime();
+        if (index > 0 && startTs < cursor - 60000) startTs += 86400000;
+      }
+      const d = parseDuration(row.drive);
+      const o = parseDuration(row.other);
+      const r = parseDuration(row.rest);
+      if (d===null || o===null || r===null) invalid=true;
+      const dm = d===null?0:d, om=o===null?0:o, rm=r===null?0:r;
+      drive+=dm; other+=om; rest+=rm;
+      const endTs = startTs + (dm+om+rm)*60000;
+      const result = { id:row.id, index, startTs, endTs, startClock:timeText(startTs), endClock:timeText(endTs), drive:dm, other:om, rest:rm };
+      cursor = endTs;
+      return result;
+    });
+    return { startTs:ampStart, endTs:cursor, drive, other, rest, worked:drive+other, invalid, rows };
+  }
+  function allowanceTotal(amp) {
+    const a=amp.allowances||{};
+    const s=state.settings;
+    return (a.lunch?Number(s.mealRate)||0:0) +
+      (a.dinner?Number(s.mealRate)||0:0) +
+      (a.snack?Number(s.snackRate)||0:0) +
+      (a.overnight?Number(s.overnightRate)||0:0) +
+      (Number(a.other)||0);
+  }
+  function sortedAmplitudes() {
+    return [...state.amplitudes].sort((a,b)=>dateTime(a.date,a.startTime)-dateTime(b.date,b.startTime));
+  }
+  function intervalInfo(sorted,index) {
+    if (index<=0) return null;
+    const prev=calcAmplitude(sorted[index-1]), curr=calcAmplitude(sorted[index]);
+    const mins=Math.round((curr.startTs-prev.endTs)/60000);
+    if (mins<0) return {type:"chevauchement",mins,status:"red",label:"Chevauchement",description:"La nouvelle amplitude commence avant la fin de la précédente."};
+    if (mins>24*60) {
+      return {type:"hebdo",mins,status:mins>=45*60?"green":"yellow",label:"Repos hebdomadaire",description:mins>=45*60?"45 h ou plus":"Plus de 24 h mais moins de 45 h"};
+    }
+    if (mins>=11*60) return {type:"journalier",mins,status:"green",label:"Repos journalier",description:"11 h ou plus"};
+    if (mins>=9*60) return {type:"journalier",mins,status:"orange",label:"Repos journalier",description:"De 9 h à moins de 11 h"};
+    return {type:"journalier",mins,status:"red",label:"Repos journalier",description:"Moins de 9 h"};
+  }
+  function pillClass(status) { return status==="green"?"green":status==="orange"?"orange":status==="red"?"red":status==="yellow"?"yellow":"neutral"; }
+  function rowHtml(amp,row,index,calc) {
+    const rcalc=calc.rows[index];
+    const startValue = row.autoStart!==false ? rcalc.startClock : (row.startTime||rcalc.startClock);
+    return `<tr data-row-index="${index}">
+      <td><input aria-label="Heure de début d'activité" type="time" data-field="startTime" data-row="${index}" data-focus-key="${amp.id}-${index}-start" value="${esc(startValue)}"></td>
+      <td><input aria-label="Durée de conduite" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="drive" data-row="${index}" data-focus-key="${amp.id}-${index}-drive" value="${esc(row.drive)}"></td>
+      <td><input aria-label="Durée des autres tâches" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="other" data-row="${index}" data-focus-key="${amp.id}-${index}-other" value="${esc(row.other)}"></td>
+      <td><input aria-label="Durée de repos" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="rest" data-row="${index}" data-focus-key="${amp.id}-${index}-rest" value="${esc(row.rest)}"></td>
+      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne">×</button></span></td>
+    </tr>`;
+  }
+  function cardHtml(amp,index,sorted) {
+    const calc=calcAmplitude(amp);
+    const interval=intervalInfo(sorted,index);
+    const fees=allowanceTotal(amp);
+    const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
+    const restBadge=interval ? `<span class="pill ${pillClass(interval.status)}">${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}</span>` : "";
+    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc)).join("");
+    const al=amp.allowances||{};
+    return `<details class="amp-card" data-amp-card="${amp.id}">
+      <summary>
+        <div class="amp-summary-main">
+          <div class="amp-title">${dateText(amp.date)} · début ${esc(amp.startTime)}</div>
+          <div class="amp-subtitle">Fin estimée ${timeText(calc.endTs)} · <span data-summary-work>${durationText(calc.worked)}</span> travaillées</div>
+        </div>
+        <div class="amp-summary-right">
+          ${restBadge}
+          <span class="pill neutral" data-summary-fees>${euro(fees)} frais</span>
+          <span class="pill neutral">${euro(pay)} paie</span>
+        </div>
+      </summary>
+      <div class="amp-body">
+        <div class="muted">Saisis les durées au format <strong>HH:MM</strong> (ex. 01:25). L'heure de fin est calculée automatiquement : début + conduite + autres tâches + repos.</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Début activité</th><th>Conduite</th><th>Autres tâches</th><th>Repos</th><th>Fin activité</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="toolbar">
+          <button class="secondary small" data-action="add-row">＋ Ajouter une ligne</button>
+          <span class="muted" data-invalid-note>${calc.invalid?"Format invalide : utilise HH:MM.":""}</span>
+        </div>
+        <div class="amp-metrics">
+          <div class="mini-metric"><span>Conduite</span><strong data-metric="drive">${durationText(calc.drive)}</strong></div>
+          <div class="mini-metric"><span>Autres tâches</span><strong data-metric="other">${durationText(calc.other)}</strong></div>
+          <div class="mini-metric"><span>Repos dans l'amplitude</span><strong data-metric="rest">${durationText(calc.rest)}</strong></div>
+          <div class="mini-metric"><span>Temps travaillé</span><strong data-metric="worked">${durationText(calc.worked)}</strong></div>
+        </div>
+        <div class="allowance-area">
+          <h3>Frais de déplacement de cette amplitude</h3>
+          <div class="allowance-grid" style="margin-top:8px">
+            <label class="checkline"><input type="checkbox" data-allowance="lunch" ${al.lunch?"checked":""}> Repas midi</label>
+            <label class="checkline"><input type="checkbox" data-allowance="dinner" ${al.dinner?"checked":""}> Repas soir</label>
+            <label class="checkline"><input type="checkbox" data-allowance="snack" ${al.snack?"checked":""}> Casse-croûte</label>
+            <label class="checkline"><input type="checkbox" data-allowance="overnight" ${al.overnight?"checked":""}> Découcher</label>
+          </div>
+          <div class="note-row">
+            <div>
+              <label>Autres frais remboursables (€)</label>
+              <input type="number" min="0" step="0.01" data-allowance="other" value="${Number(al.other)||0}" placeholder="0,00">
+            </div>
+            <div class="allowance-total"><span>Total frais</span><strong data-fees-total>${euro(fees)}</strong></div>
+          </div>
+        </div>
+        <div class="toolbar" style="justify-content:flex-end;margin-top:13px">
+          <button class="danger small" data-action="delete-amp">Supprimer cette amplitude</button>
+        </div>
+      </div>
+    </details>`;
+  }
+  function renderAmplitudes() {
+    const list=$("#amplitudeList");
+    const sorted=sortedAmplitudes();
+    if (!sorted.length) {
+      list.innerHTML=`<div class="empty"><strong>Aucune amplitude enregistrée</strong>Crée ta première amplitude avec la date et l'heure de début.</div>`;
+      return;
+    }
+    list.innerHTML=sorted.map((a,i)=>cardHtml(a,i,sorted)).join("");
+  }
+  function refreshCards() {
+    const sorted=sortedAmplitudes();
+    sorted.forEach((amp,index)=>{
+      const card=document.querySelector(`[data-amp-card="${amp.id}"]`);
+      if (!card) return;
+      const calc=calcAmplitude(amp);
+      const fees=allowanceTotal(amp);
+      const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
+      const sub=card.querySelector(".amp-subtitle");
+      if (sub) sub.innerHTML=`Fin estimée ${timeText(calc.endTs)} · <span data-summary-work>${durationText(calc.worked)}</span> travaillées`;
+      const feeEl=card.querySelector("[data-summary-fees]");
+      if (feeEl) feeEl.textContent=`${euro(fees)} frais`;
+      const payPill=card.querySelector("summary .amp-summary-right .pill:last-child");
+      if (payPill) payPill.textContent=`${euro(pay)} paie`;
+      ["drive","other","rest","worked"].forEach(k=>{
+        const el=card.querySelector(`[data-metric="${k}"]`);
+        if (el) el.textContent=durationText(calc[k]);
+      });
+      const invalid=card.querySelector("[data-invalid-note]");
+      if (invalid) invalid.textContent=calc.invalid?"Format invalide : utilise HH:MM.":"";
+      calc.rows.forEach((r,i)=>{
+        const tr=card.querySelector(`tr[data-row-index="${i}"]`);
+        if (!tr) return;
+        const end=tr.querySelector(".end-time");
+        if (end) end.textContent=r.endClock;
+        const start=tr.querySelector('[data-field="startTime"]');
+        if (start && amp.rows[i].autoStart!==false && document.activeElement!==start) start.value=r.startClock;
+      });
+      const feesTotal=card.querySelector("[data-fees-total]");
+      if (feesTotal) feesTotal.textContent=euro(fees);
+      const interval=intervalInfo(sorted,index);
+      const summary=card.querySelector("summary");
+      if (summary) {
+        const existing=summary.querySelector(".rest-badge");
+        if (existing) existing.remove();
+        if (interval) {
+          const badge=document.createElement("span");
+          badge.className=`pill ${pillClass(interval.status)} rest-badge`;
+          badge.textContent=`${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}`;
+          summary.querySelector(".amp-summary-right").prepend(badge);
+        }
+      }
+    });
+  }
+  function addRow(ampId) {
+    const amp=state.amplitudes.find(a=>a.id===ampId);
+    if (!amp) return;
+    amp.rows.push(newRow(""));
+    saveState();
+    const card=document.querySelector(`[data-amp-card="${ampId}"]`);
+    const tbody=card?.querySelector("tbody");
+    if (tbody) {
+      const calc=calcAmplitude(amp);
+      const i=amp.rows.length-1;
+      tbody.insertAdjacentHTML("beforeend",rowHtml(amp,amp.rows[i],i,calc));
+    } else renderAmplitudes();
+    refreshCards();
+  }
+  function renderSummary() {
+    const filter=$("#periodFilter")?.value||"all";
+    let amps=sortedAmplitudes();
+    const now=new Date();
+    if (filter==="month") amps=amps.filter(a=>a.date.slice(0,7)===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`);
+    if (filter==="week") {
+      const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+      const day=(today.getDay()+6)%7;
+      const monday=new Date(today); monday.setDate(today.getDate()-day);
+      const next=new Date(monday); next.setDate(monday.getDate()+7);
+      amps=amps.filter(a=>{const d=new Date(`${a.date}T00:00:00`);return d>=monday&&d<next;});
+    }
+    let drive=0,other=0,insideRest=0,fees=0,pay=0;
+    amps.forEach(a=>{
+      const c=calcAmplitude(a); drive+=c.drive;other+=c.other;insideRest+=c.rest;
+      fees+=allowanceTotal(a);pay+=c.worked/60*(Number(state.settings.hourlyRate)||0);
+    });
+    const worked=drive+other;
+    const cards=[
+      ["Conduite",durationText(drive),"Temps de conduite saisi"],
+      ["Autres tâches",durationText(other),"Chargement, déchargement, travail"],
+      ["Temps travaillé",durationText(worked),"Conduite + autres tâches"],
+      ["Repos dans les amplitudes",durationText(insideRest),"Repos saisi dans les lignes"],
+      ["Frais de déplacement",euro(fees),"Indemnités et autres frais cochés"],
+      ["Paie de base estimée",euro(pay),"Hors majorations et primes"]
+    ];
+    $("#summaryGrid").innerHTML=cards.map(c=>`<div class="summary-card"><div class="label">${c[0]}</div><div class="value">${c[1]}</div><div class="hint">${c[2]}</div></div>`).join("");
+    const all=sortedAmplitudes();
+    const intervals=[];
+    for(let i=1;i<all.length;i++){
+      const info=intervalInfo(all,i);
+      if (!info) continue;
+      const previous=all[i-1], current=all[i];
+      intervals.push({info,previous,current});
+    }
+    const selectedIds=new Set(amps.map(a=>a.id));
+    const shown=intervals.filter(x=>selectedIds.has(x.current.id));
+    $("#restList").innerHTML=shown.length?shown.map(x=>`
+      <div class="rest-item ${x.info.status}">
+        <div><div class="rest-name">${x.info.label} · ${durationText(x.info.mins)}</div>
+        <div class="rest-desc">Entre le ${dateText(x.previous.date)} (fin ${timeText(calcAmplitude(x.previous).endTs)}) et le ${dateText(x.current.date)} (début ${x.current.startTime}) · ${x.info.description}</div></div>
+        <span class="pill ${pillClass(x.info.status)}">${x.info.status==="green"?"OK":x.info.status==="orange"?"À surveiller":x.info.status==="red"?"Insuffisant":"À vérifier"}</span>
+      </div>`).join(""):`<div class="empty">Pas encore de repos entre deux amplitudes à calculer pour cette période.</div>`;
+  }
+  function renderSettings() {
+    $("#hourlyRate").value=state.settings.hourlyRate;
+    $("#mealRate").value=state.settings.mealRate;
+    $("#overnightRate").value=state.settings.overnightRate;
+    $("#snackRate").value=state.settings.snackRate;
+  }
+  function renderAll() { renderAmplitudes(); renderSummary(); renderSettings(); }
+  function getAmp(id) { return state.amplitudes.find(a=>a.id===id); }
+
+  $("#newAmplitudeForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const date=$("#ampDate").value, startTime=$("#ampStart").value;
+    if(!date||!startTime) return;
+    const amp={id:uid(),date,startTime,rows:[newRow("")],allowances:{lunch:false,dinner:false,snack:false,overnight:false,other:0}};
+    state.amplitudes.push(amp);
+    saveState(); renderAmplitudes(); renderSummary();
+    const card=document.querySelector(`[data-amp-card="${amp.id}"]`);
+    if(card){card.open=true;card.scrollIntoView({behavior:"smooth",block:"center"});}
+  });
+
+  $("#amplitudeList").addEventListener("input",e=>{
+    const el=e.target;
+    const card=el.closest("[data-amp-card]");
+    if(!card) return;
+    const amp=getAmp(card.dataset.ampCard);
+    if(!amp) return;
+    const field=el.dataset.field;
+    if(field){
+      const row=amp.rows[Number(el.dataset.row)];
+      if(!row) return;
+      if(field==="startTime"){row.startTime=el.value;row.autoStart=false;}
+      else row[field]=el.value;
+      saveState(); refreshCards();
+    }
+    const allowance=el.dataset.allowance;
+    if(allowance==="other"){amp.allowances.other=el.value;saveState();refreshCards();renderSummary();}
+  });
+  $("#amplitudeList").addEventListener("change",e=>{
+    const el=e.target;
+    const card=el.closest("[data-amp-card]");
+    if(!card) return;
+    const amp=getAmp(card.dataset.ampCard);
+    if(!amp) return;
+    const allowance=el.dataset.allowance;
+    if(allowance && allowance!=="other"){
+      amp.allowances[allowance]=el.checked;saveState();refreshCards();renderSummary();return;
+    }
+    if(el.classList.contains("duration-input")){
+      const rowIndex=Number(el.dataset.row);
+      const row=amp.rows[rowIndex];
+      if(!row) return;
+      const values=[row.drive,row.other,row.rest].map(parseDuration);
+      if(rowIndex===amp.rows.length-1 && values.some(v=>v!==null&&v>0)){
+        addRow(amp.id);
+      }
+      refreshCards();renderSummary();
+    }
+    if(el.dataset.field==="startTime"){refreshCards();renderSummary();}
+  });
+  $("#amplitudeList").addEventListener("click",e=>{
+    const btn=e.target.closest("button[data-action]");
+    if(!btn) return;
+    const card=btn.closest("[data-amp-card]");
+    if(!card) return;
+    const amp=getAmp(card.dataset.ampCard);
+    if(!amp) return;
+    const action=btn.dataset.action;
+    if(action==="add-row"){addRow(amp.id);return;}
+    if(action==="remove-row"){
+      const i=Number(btn.dataset.row);
+      if(amp.rows.length<=1){alert("Une amplitude doit conserver au moins une ligne.");return;}
+      amp.rows.splice(i,1);saveState();renderAmplitudes();renderSummary();
+      const updated=document.querySelector(`[data-amp-card="${amp.id}"]`);if(updated)updated.open=true;
+    }
+    if(action==="delete-amp"){
+      if(!confirm("Supprimer cette amplitude et toutes ses données ?"))return;
+      state.amplitudes=state.amplitudes.filter(a=>a.id!==amp.id);
+      saveState();renderAll();
+    }
+  });
+
+  ["hourlyRate","mealRate","overnightRate","snackRate"].forEach(id=>{
+    $("#"+id).addEventListener("input",e=>{
+      state.settings[id]=Math.max(0,Number(e.target.value)||0);
+      saveState();refreshCards();renderSummary();
+    });
+  });
+  $("#periodFilter").addEventListener("change",renderSummary);
+  $$("nav button").forEach(btn=>btn.addEventListener("click",()=>{
+    $$("nav button").forEach(b=>b.classList.toggle("active",b===btn));
+    $$(".tab").forEach(t=>t.classList.toggle("active",t.id===`tab-${btn.dataset.tab}`));
+    if(btn.dataset.tab==="synthese")renderSummary();
+  }));
+
+  function download(name,content,type) {
+    const blob=new Blob([content],{type});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  function exportJson() {
+    download(`chrono-spl-sauvegarde-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(state,null,2),"application/json");
+  }
+  function csvCell(v){return `"${String(v??"").replace(/"/g,'""')}"`;}
+  function exportCsv(){
+    const rows=[["Date","Début amplitude","Fin amplitude","Conduite (h)","Autres tâches (h)","Repos dans amplitude (h)","Temps travaillé (h)","Paie estimée (€)","Frais (€)"]];
+    sortedAmplitudes().forEach(a=>{
+      const c=calcAmplitude(a);
+      rows.push([a.date,a.startTime,timeText(c.endTs),(c.drive/60).toFixed(2),(c.other/60).toFixed(2),(c.rest/60).toFixed(2),(c.worked/60).toFixed(2),(c.worked/60*(Number(state.settings.hourlyRate)||0)).toFixed(2),allowanceTotal(a).toFixed(2)]);
+    });
+    download(`chrono-spl-recap-${new Date().toISOString().slice(0,10)}.csv`,"\uFEFF"+rows.map(r=>r.map(csvCell).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+  }
+  $("#exportBtn").addEventListener("click",exportJson);
+  $("#exportJson").addEventListener("click",exportJson);
+  $("#exportCsv").addEventListener("click",exportCsv);
+  $("#importFile").addEventListener("change",async e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    try{
+      const parsed=JSON.parse(await file.text());
+      if(!parsed||!Array.isArray(parsed.amplitudes)||!parsed.settings)throw new Error("Format invalide");
+      if(!confirm("Importer cette sauvegarde et remplacer les données présentes sur cet appareil ?"))return;
+      state={settings:{...DEFAULTS.settings,...parsed.settings},amplitudes:parsed.amplitudes};
+      saveState();renderAll();alert("Sauvegarde importée.");
+    }catch(err){alert("Impossible d'importer ce fichier : "+err.message);}
+    e.target.value="";
+  });
+  $("#clearData").addEventListener("click",()=>{
+    if(!confirm("Effacer définitivement toutes les amplitudes et les réglages enregistrés dans ce navigateur ? Pense à exporter une sauvegarde avant."))return;
+    state=structuredClone(DEFAULTS);saveState();renderAll();
+  });
+
+  const now=new Date();
+  $("#ampDate").value=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  $("#ampStart").value=`${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+  renderAll();
+
+  window.addEventListener("beforeinstallprompt",e=>{
+    e.preventDefault();deferredInstallPrompt=e;$("#installBtn").classList.remove("hidden");
+  });
+  $("#installBtn").addEventListener("click",async()=>{
+    if(!deferredInstallPrompt)return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt=null;$("#installBtn").classList.add("hidden");
+  });
+  if("serviceWorker" in navigator && location.protocol!=="file:"){
+    window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  }
+})();
+</script>
+</body>
+</html>
