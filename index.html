@@ -50,7 +50,21 @@
     button:disabled { opacity:.5;cursor:not-allowed; }
     .toolbar { display:flex;flex-wrap:wrap;gap:8px;align-items:center; }
     .amplitude-list { display:grid;gap:12px; }
+    .period-list { display:grid;gap:12px; }
+    details.period-group { background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden; }
+    details.month-group { box-shadow:var(--shadow); }
+    details.week-group { background:#f8fafc;border-color:#e7edf5;margin:10px 12px; }
+    .period-group > summary { list-style:none;cursor:pointer;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:850; }
+    .period-group > summary::-webkit-details-marker { display:none; }
+    .period-group > summary::before { content:"▸";color:var(--muted);font-size:12px; }
+    .period-group[open] > summary::before { content:"▾"; }
+    .period-summary-main { min-width:0; }
+    .period-summary-meta { color:var(--muted);font-size:11px;font-weight:600;margin-left:6px; }
+    .period-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 14px 10px 30px; }
+    .period-content { display:grid;gap:10px;padding-bottom:3px; }
+    .period-locked-note { color:var(--green);font-size:11px;font-weight:750; }
     details.amp-card { background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);overflow:hidden; }
+    details.amp-card.locked { border-color:#cbd5e1;background:#fbfdfb; }
     details.amp-card[open] { border-color:#cbd5e1; }
     details.amp-card summary { list-style:none;cursor:pointer;padding:15px 17px;display:flex;align-items:center;justify-content:space-between;gap:12px; }
     details.amp-card summary::-webkit-details-marker { display:none; }
@@ -66,7 +80,7 @@
     .pill.yellow { background:var(--yellow-bg);color:var(--yellow); }
     .amp-body { border-top:1px solid var(--line);padding:15px 17px 17px; }
     .table-wrap { overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:12px 0; }
-    table { border-collapse:collapse;width:100%;min-width:800px;font-size:13px; }
+    table { border-collapse:collapse;width:100%;min-width:760px;font-size:13px; }
     th { text-align:left;background:#f8fafc;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:10px 9px; }
     td { padding:8px 9px;border-top:1px solid var(--line);vertical-align:middle; }
     td input { min-width:82px;min-height:37px;padding:7px 8px;font-variant-numeric:tabular-nums; }
@@ -138,6 +152,31 @@
       .head-actions button .long { display:none; }
       details.amp-card summary { align-items:flex-start; }
       .bulletin-grid { grid-template-columns:repeat(2,1fr); }
+      .table-wrap { overflow:visible;border:0;margin:10px 0; }
+      .table-wrap table { display:block;min-width:0;width:100%;font-size:12px; }
+      .table-wrap thead { display:none; }
+      .table-wrap tbody { display:grid;gap:8px; }
+      .table-wrap tr { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff; }
+      .table-wrap td { display:flex;flex-direction:column;min-width:0;padding:0;border:0; }
+      .table-wrap td::before { display:block;color:var(--muted);font-size:9px;font-weight:850;line-height:1.2;text-transform:uppercase;margin-bottom:3px; }
+      .table-wrap td:nth-child(1),.table-wrap td:nth-child(2),.table-wrap td:nth-child(3),.table-wrap td:nth-child(4) { grid-column:span 2; }
+      .table-wrap td:nth-child(1)::before { content:"Début activité"; }
+      .table-wrap td:nth-child(2)::before { content:"Conduite"; }
+      .table-wrap td:nth-child(3)::before { content:"Autres tâches"; }
+      .table-wrap td:nth-child(4)::before { content:"Repos"; }
+      .table-wrap td:nth-child(5) { grid-column:1/-1;display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:6px; }
+      .table-wrap td:nth-child(5)::before { content:"Fin activité / suivi 4h30";grid-column:1/-1; }
+      .table-wrap td input { width:100%;min-width:0!important;max-width:100%;min-height:36px;padding:5px 7px;font-size:12px;border-radius:7px; }
+      .table-wrap td input[type="time"] { padding:4px 5px;font-size:12px; }
+      .table-wrap .end-cell { font-size:12px;white-space:normal;overflow-wrap:anywhere; }
+      .table-wrap .row-actions { margin:0;gap:2px; }
+      .table-wrap .row-actions button { padding:4px 7px;font-size:11px; }
+      .table-wrap .drive-watch { margin:0;font-size:10px;grid-column:3;text-align:right; }
+      .period-group > summary { padding:11px 10px;gap:6px;font-size:13px; }
+      .period-summary-meta { display:block;margin:3px 0 0;font-size:10px; }
+      .period-actions { padding:0 9px 9px 25px; }
+      .period-actions button { font-size:10px;padding:7px 8px; }
+      details.week-group { margin:8px 7px; }
     }
     @media (max-width:430px) {
       .summary-grid { grid-template-columns:1fr 1fr;gap:8px; }
@@ -208,7 +247,7 @@
     <div class="section-head">
       <div>
         <h2>Mes amplitudes</h2>
-        <div class="muted">Chaque ligne calcule automatiquement son heure de fin à partir des durées saisies.</div>
+        <div class="muted">Les amplitudes sont classées par mois puis par semaine. Archive une période lorsque le paiement est reçu.</div>
       </div>
       <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
     </div>
@@ -367,7 +406,7 @@
     </div>
   </section>
 
-  <div class="footer-note">Chrono SPL · Version 2.0 · Fonctionne hors connexion après installation</div>
+  <div class="footer-note">Chrono SPL · Version 2.2 · Fonctionne hors connexion après installation</div>
 </main>
 <div id="printArea"></div>
 
@@ -391,7 +430,8 @@
       overnightRate: 37.03,
       snackRate: 0
     },
-    amplitudes: []
+    amplitudes: [],
+    archives: { weeks: {}, months: {} }
   };
   let state = loadState();
   let deferredInstallPrompt = null;
@@ -404,9 +444,17 @@
   const parseDuration = value => {
     const s = String(value ?? "").trim();
     if (!s) return 0;
-    const m = s.match(/^(\d{1,3}):([0-5]\d)$/);
+    const m = s.match(/^(\d{1,3})[.:,]([0-5]\d)$/);
     if (!m) return null;
     return Number(m[1])*60 + Number(m[2]);
+  };
+  const normalizeDuration = value => {
+    const s = String(value ?? "").trim();
+    if (!s) return "";
+    const mins = parseDuration(s);
+    if (mins === null) return null;
+    const h = Math.floor(mins/60), m = mins%60;
+    return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
   };
   const durationText = mins => {
     mins = Math.max(0, Math.round(Number(mins)||0));
@@ -447,7 +495,11 @@
       const parsed = JSON.parse(raw);
       return {
         settings: {...DEFAULTS.settings, ...(parsed.settings||{})},
-        amplitudes: Array.isArray(parsed.amplitudes) ? parsed.amplitudes : []
+        amplitudes: Array.isArray(parsed.amplitudes) ? parsed.amplitudes : [],
+        archives: {
+          weeks: {...(parsed.archives?.weeks||{})},
+          months: {...(parsed.archives?.months||{})}
+        }
       };
     } catch { return structuredClone(DEFAULTS); }
   }
@@ -562,29 +614,51 @@
     if (!watch || watch.max<=270) return "";
     return `<span class="pill red" data-drive-amp-watch>Dépassement ${durationText(watch.max).replace(/^0(?=\d+h)/,"")}</span>`;
   }
+  function isPeriodArchived(type,key) {
+    return Boolean(state.archives?.[type === "week" ? "weeks" : "months"]?.[key]);
+  }
+  function isAmpArchived(amp) {
+    return isPeriodArchived("week",weekStart(amp.date)) || isPeriodArchived("month",amp.date.slice(0,7));
+  }
+  function archivePeriod(type,key,archive) {
+    const bucket=type === "week" ? "weeks" : "months";
+    state.archives ||= {weeks:{},months:{}};
+    state.archives[bucket] ||= {};
+    if (archive) state.archives[bucket][key]=new Date().toISOString();
+    else delete state.archives[bucket][key];
+    saveState();
+    renderAll();
+  }
+  function monthPeriodLabel(key) {
+    const [y,m]=key.split("-").map(Number);
+    return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+  }
+  function weekPeriodLabel(key) {
+    return `Semaine du ${dateText(key)} au ${dateText(addDays(key,6))}`;
+  }
 
-  function rowHtml(amp,row,index,calc,watch) {
+  function rowHtml(amp,row,index,calc,watch,locked=false) {
     const rcalc=calc.rows[index];
     const startValue = row.autoStart!==false ? rcalc.startClock : (row.startTime||rcalc.startClock);
     const w=driveWatchText(watch);
     return `<tr data-row-index="${index}">
-      <td><input aria-label="Heure de début d'activité" type="time" data-field="startTime" data-row="${index}" data-focus-key="${amp.id}-${index}-start" value="${esc(startValue)}"></td>
-      <td><input aria-label="Durée de conduite" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="drive" data-row="${index}" data-focus-key="${amp.id}-${index}-drive" value="${esc(row.drive)}"></td>
-      <td><input aria-label="Durée des autres tâches" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="other" data-row="${index}" data-focus-key="${amp.id}-${index}-other" value="${esc(row.other)}"></td>
-      <td><input aria-label="Durée de repos" class="duration-input" type="text" inputmode="numeric" placeholder="00:00" pattern="\\d{1,3}:[0-5]\\d" data-field="rest" data-row="${index}" data-focus-key="${amp.id}-${index}-rest" value="${esc(row.rest)}"></td>
-      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne">×</button></span><span class="drive-watch ${w.status}" data-drive-watch="${index}">${w.text}</span></td>
+      <td><input aria-label="Heure de début d'activité" type="time" data-field="startTime" data-row="${index}" data-focus-key="${amp.id}-${index}-start" value="${esc(startValue)}" ${locked?"disabled":""}></td>
+      <td><input aria-label="Durée de conduite" class="duration-input" type="text" inputmode="decimal" placeholder="00.00" pattern="\\d{1,3}[.:,][0-5]\\d" data-field="drive" data-row="${index}" data-focus-key="${amp.id}-${index}-drive" value="${esc(row.drive)}" ${locked?"disabled":""}></td>
+      <td><input aria-label="Durée des autres tâches" class="duration-input" type="text" inputmode="decimal" placeholder="00.00" pattern="\\d{1,3}[.:,][0-5]\\d" data-field="other" data-row="${index}" data-focus-key="${amp.id}-${index}-other" value="${esc(row.other)}" ${locked?"disabled":""}></td>
+      <td><input aria-label="Durée de repos" class="duration-input" type="text" inputmode="decimal" placeholder="00.00" pattern="\\d{1,3}[.:,][0-5]\\d" data-field="rest" data-row="${index}" data-focus-key="${amp.id}-${index}-rest" value="${esc(row.rest)}" ${locked?"disabled":""}></td>
+      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne" ${locked?"disabled":""}>×</button></span><span class="drive-watch ${w.status}" data-drive-watch="${index}">${w.text}</span></td>
     </tr>`;
   }
-  function cardHtml(amp,index,sorted,watchMap) {
+  function cardHtml(amp,index,sorted,watchMap,locked=false) {
     const calc=calcAmplitude(amp);
     const interval=intervalInfo(sorted,index);
     const fees=allowanceTotal(amp);
     const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
     const ampWatch=watchMap.get(amp.id)||{max:0};
     const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${interval.type==="hebdo"?"Repos hebdo":"Repos quotidien"} · ${durationText(interval.mins)}</span>` : "";
-    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i])).join("");
+    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
     const al=amp.allowances||{};
-    return `<details class="amp-card" data-amp-card="${amp.id}">
+    return `<details class="amp-card ${locked?"locked":""}" data-amp-card="${amp.id}">
       <summary>
         <div class="amp-summary-main">
           <div class="amp-title">${dateText(amp.date)} · début ${esc(amp.startTime)}</div>
@@ -598,7 +672,7 @@
         </div>
       </summary>
       <div class="amp-body">
-        <div class="muted">Saisis les durées au format <strong>HH:MM</strong> (ex. 01:25). L'heure de fin est calculée automatiquement : début + conduite + autres tâches + repos.</div>
+        <div class="muted">Saisis les durées au format <strong>HH.MM</strong> (ex. 01.25 pour 1 h 25). Après validation, l'application convertit en HH:MM.</div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Début activité</th><th>Conduite</th><th>Autres tâches</th><th>Repos</th><th>Fin activité / suivi 4h30</th></tr></thead>
@@ -606,8 +680,8 @@
           </table>
         </div>
         <div class="toolbar">
-          <button class="secondary small" data-action="add-row">＋ Ajouter une ligne</button>
-          <span class="muted" data-invalid-note>${calc.invalid?"Format invalide : utilise HH:MM.":""}</span>
+          <button class="secondary small" data-action="add-row" ${locked?"disabled":""}>＋ Ajouter une ligne</button>
+          <span class="muted" data-invalid-note>${calc.invalid?"Format invalide : utilise HH.MM (ex. 01.25).":""}</span>
         </div>
         <div class="amp-metrics">
           <div class="mini-metric"><span>Conduite</span><strong data-metric="drive">${durationText(calc.drive)}</strong></div>
@@ -619,21 +693,21 @@
         <div class="allowance-area">
           <h3>Frais de déplacement de cette amplitude</h3>
           <div class="allowance-grid" style="margin-top:8px">
-            <label class="checkline"><input type="checkbox" data-allowance="lunch" ${al.lunch?"checked":""}> Repas midi</label>
-            <label class="checkline"><input type="checkbox" data-allowance="dinner" ${al.dinner?"checked":""}> Repas soir</label>
-            <label class="checkline"><input type="checkbox" data-allowance="snack" ${al.snack?"checked":""}> Casse-croûte</label>
-            <label class="checkline"><input type="checkbox" data-allowance="overnight" ${al.overnight?"checked":""}> Découcher</label>
+            <label class="checkline"><input type="checkbox" data-allowance="lunch" ${al.lunch?"checked":""} ${locked?"disabled":""}> Repas midi</label>
+            <label class="checkline"><input type="checkbox" data-allowance="dinner" ${al.dinner?"checked":""} ${locked?"disabled":""}> Repas soir</label>
+            <label class="checkline"><input type="checkbox" data-allowance="snack" ${al.snack?"checked":""} ${locked?"disabled":""}> Casse-croûte</label>
+            <label class="checkline"><input type="checkbox" data-allowance="overnight" ${al.overnight?"checked":""} ${locked?"disabled":""}> Découcher</label>
           </div>
           <div class="note-row">
             <div>
               <label>Autres frais remboursables (€)</label>
-              <input type="number" min="0" step="0.01" data-allowance="other" value="${Number(al.other)||0}" placeholder="0,00">
+              <input type="number" min="0" step="0.01" data-allowance="other" value="${Number(al.other)||0}" placeholder="0,00" ${locked?"disabled":""}>
             </div>
             <div class="allowance-total"><span>Total frais</span><strong data-fees-total>${euro(fees)}</strong></div>
           </div>
         </div>
         <div class="toolbar" style="justify-content:flex-end;margin-top:13px">
-          <button class="danger small" data-action="delete-amp">Supprimer cette amplitude</button>
+          <button class="danger small" data-action="delete-amp" ${locked?"disabled":""}>Supprimer cette amplitude</button>
         </div>
       </div>
     </details>`;
@@ -646,7 +720,43 @@
       return;
     }
     const watchMap=computeDrivingWatch(sorted);
-    list.innerHTML=sorted.map((a,i)=>cardHtml(a,i,sorted,watchMap)).join("");
+    const byMonth=new Map();
+    sorted.forEach(amp=>{
+      const monthKey=amp.date.slice(0,7);
+      if(!byMonth.has(monthKey))byMonth.set(monthKey,[]);
+      byMonth.get(monthKey).push(amp);
+    });
+    const monthHtml=[...byMonth.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([monthKey,monthAmps],monthIndex)=>{
+      const monthArchived=isPeriodArchived("month",monthKey);
+      const byWeek=new Map();
+      monthAmps.forEach(amp=>{
+        const weekKey=weekStart(amp.date);
+        if(!byWeek.has(weekKey))byWeek.set(weekKey,[]);
+        byWeek.get(weekKey).push(amp);
+      });
+      const weekHtml=[...byWeek.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([weekKey,weekAmps],weekIndex)=>{
+        const weekArchived=isPeriodArchived("week",weekKey);
+        const locked=monthArchived||weekArchived;
+        const cards=weekAmps.map(amp=>cardHtml(amp,sorted.findIndex(x=>x.id===amp.id),sorted,watchMap,locked)).join("");
+        return `<details class="period-group week-group" ${!locked&&weekIndex===0?"open":""}>
+          <summary><span class="period-summary-main">${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
+          <div class="period-actions">
+            <button class="${weekArchived?"secondary":""} small" data-action="${weekArchived?"unarchive-week":"archive-week"}" data-period-key="${weekKey}">${weekArchived?"Réouvrir la semaine":"Archiver la semaine · paiement reçu"}</button>
+            ${weekArchived?`<span class="period-locked-note">Paiement reçu · saisies verrouillées</span>`:""}
+          </div>
+          <div class="period-content">${cards}</div>
+        </details>`;
+      }).join("");
+      return `<details class="period-group month-group" ${monthIndex===0?"open":""}>
+        <summary><span class="period-summary-main">${esc(monthPeriodLabel(monthKey))}<span class="period-summary-meta">${monthAmps.length} amplitude(s)</span></span>${monthArchived?`<span class="pill green">Archivé</span>`:""}</summary>
+        <div class="period-actions">
+          <button class="${monthArchived?"secondary":""} small" data-action="${monthArchived?"unarchive-month":"archive-month"}" data-period-key="${monthKey}">${monthArchived?"Réouvrir le mois":"Archiver le mois · paiement reçu"}</button>
+          ${monthArchived?`<span class="period-locked-note">Paiement reçu · saisies verrouillées</span>`:""}
+        </div>
+        <div class="period-content">${weekHtml}</div>
+      </details>`;
+    }).join("");
+    list.innerHTML=`<div class="period-list">${monthHtml}</div>`;
   }
   function refreshCards() {
     const sorted=sortedAmplitudes();
@@ -681,7 +791,7 @@
       const maxEl=card.querySelector('[data-metric="driveMax"]');
       if(maxEl)maxEl.textContent=durationText(watch.max);
       const invalid=card.querySelector("[data-invalid-note]");
-      if (invalid) invalid.textContent=calc.invalid?"Format invalide : utilise HH:MM.":"";
+      if (invalid) invalid.textContent=calc.invalid?"Format invalide : utilise HH.MM (ex. 01.25).":"";
       calc.rows.forEach((r,i)=>{
         const tr=card.querySelector(`tr[data-row-index="${i}"]`);
         if (!tr) return;
@@ -877,6 +987,7 @@
   }
   function bulletinCardHtml(type,key,p) {
     const title=periodLabel(type,key);
+    const archived=isPeriodArchived(type,key);
     const lines=[
       ["Temps travaillé",durationText(p.workedMinutes)],
       ["Heures supplémentaires",durationText(p.overtimeMinutes)],
@@ -888,7 +999,7 @@
       ["Frais",euro(p.fees)]
     ];
     return `<div class="bulletin-card">
-      <div class="bulletin-head"><div class="bulletin-title">${esc(title)}</div><div class="bulletin-total">${euro(p.total)}</div></div>
+      <div class="bulletin-head"><div class="bulletin-title">${esc(title)} ${archived?`<span class="pill green">Paiement reçu · archivé</span>`:""}</div><div class="bulletin-total">${euro(p.total)}</div></div>
       <div class="bulletin-grid">${lines.map(([label,value])=>`<div class="bulletin-line"><span>${label}</span><strong>${value}</strong></div>`).join("")}</div>
       <div class="bulletin-actions"><button class="secondary small" data-print-type="${type}" data-print-key="${key}">Imprimer le récapitulatif</button></div>
     </div>`;
@@ -1048,6 +1159,11 @@
       const rowIndex=Number(el.dataset.row);
       const row=amp.rows[rowIndex];
       if(!row)return;
+      const normalized=normalizeDuration(el.value);
+      if(normalized!==null){
+        row[el.dataset.field]=normalized;
+        el.value=normalized;
+      }
       const values=[row.drive,row.other,row.rest].map(parseDuration);
       if(rowIndex===amp.rows.length-1&&values.some(v=>v!==null&&v>0))addRow(amp.id);
       refreshCards();renderSummary();renderBulletins();
@@ -1057,11 +1173,19 @@
   $("#amplitudeList").addEventListener("click",e=>{
     const btn=e.target.closest("button[data-action]");
     if(!btn)return;
+    const action=btn.dataset.action;
+    if(action==="archive-week"||action==="archive-month"||action==="unarchive-week"||action==="unarchive-month"){
+      const type=action.includes("week")?"week":"month";
+      const archiving=action.startsWith("archive-");
+      const periodName=type==="week"?"cette semaine":"ce mois";
+      if(archiving&&!confirm(`Confirmer l'archivage de ${periodName} ? Cela indique que le paiement a été reçu et verrouille les saisies de la période.`))return;
+      archivePeriod(type,btn.dataset.periodKey,archiving);
+      return;
+    }
     const card=btn.closest("[data-amp-card]");
     if(!card)return;
     const amp=getAmp(card.dataset.ampCard);
     if(!amp)return;
-    const action=btn.dataset.action;
     if(action==="add-row"){addRow(amp.id);return;}
     if(action==="remove-row"){
       const i=Number(btn.dataset.row);
@@ -1132,7 +1256,7 @@
       const parsed=JSON.parse(await file.text());
       if(!parsed||!Array.isArray(parsed.amplitudes)||!parsed.settings)throw new Error("Format invalide");
       if(!confirm("Importer cette sauvegarde et remplacer les données présentes sur cet appareil ?"))return;
-      state={settings:{...DEFAULTS.settings,...parsed.settings},amplitudes:parsed.amplitudes};
+      state={settings:{...DEFAULTS.settings,...parsed.settings},amplitudes:parsed.amplitudes,archives:{weeks:{...(parsed.archives?.weeks||{})},months:{...(parsed.archives?.months||{})}}};
       saveState();renderAll();alert("Sauvegarde importée.");
     }catch(err){alert("Impossible d'importer ce fichier : "+err.message);}
     e.target.value="";
