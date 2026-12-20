@@ -58,11 +58,27 @@
     .period-group > summary::-webkit-details-marker { display:none; }
     .period-group > summary::before { content:"▸";color:var(--muted);font-size:12px; }
     .period-group[open] > summary::before { content:"▾"; }
-    .period-summary-main { min-width:0; }
+    .period-summary-main { min-width:0;flex:1; }
     .period-summary-meta { color:var(--muted);font-size:11px;font-weight:600;margin-left:6px; }
     .period-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 14px 10px 30px; }
     .period-content { display:grid;gap:10px;padding-bottom:3px; }
     .period-locked-note { color:var(--green);font-size:11px;font-weight:750; }
+    .week-inline-stats { display:flex;flex-wrap:wrap;gap:6px;margin-top:7px; }
+    .week-inline-stat { display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:#edf2f7;color:#334155;font-size:11px;font-weight:750; }
+    .week-summary-group > summary { align-items:flex-start;flex-wrap:wrap; }
+    .week-summary-main { display:flex;flex-direction:column;gap:3px;flex:1;min-width:190px; }
+    .week-summary-stats { display:flex;flex-wrap:wrap;gap:7px; }
+    .week-stat { display:flex;flex-direction:column;gap:2px;min-width:105px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;color:#334155; }
+    .week-stat span { font-size:10px;color:var(--muted);font-weight:700; }
+    .week-stat strong { font-size:14px;font-variant-numeric:tabular-nums; }
+    .week-stat em { font-size:10px;font-style:normal;font-weight:850; }
+    .week-stat.over-limit { background:var(--red-bg);border-color:#fecaca;color:var(--red); }
+    .week-stat.over-limit span { color:var(--red); }
+    .week-breakdown { padding:0 14px 14px 30px; }
+    .week-detail { font-size:12px;color:#475569;margin:2px 0 9px;line-height:1.5; }
+    .week-day-list { display:grid;gap:5px; }
+    .week-day-row { display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(65px,1fr));gap:7px;align-items:center;padding:7px 9px;border:1px solid #e8edf4;border-radius:8px;background:#fff;font-size:11px; }
+    .week-day-row strong { font-variant-numeric:tabular-nums;text-align:right; }
     details.amp-card { background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);overflow:hidden; }
     details.amp-card.locked { border-color:#cbd5e1;background:#fbfdfb; }
     details.amp-card[open] { border-color:#cbd5e1; }
@@ -177,6 +193,10 @@
       .period-actions { padding:0 9px 9px 25px; }
       .period-actions button { font-size:10px;padding:7px 8px; }
       details.week-group { margin:8px 7px; }
+      .week-summary-stats { width:100%; }
+      .week-stat { flex:1;min-width:90px; }
+      .week-breakdown { padding:0 9px 10px 25px; }
+      .week-day-row { grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(52px,1fr));gap:4px;padding:6px;font-size:10px; }
     }
     @media (max-width:430px) {
       .summary-grid { grid-template-columns:1fr 1fr;gap:8px; }
@@ -251,6 +271,7 @@
       </div>
       <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
     </div>
+    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu.</div>
     <div id="amplitudeList" class="amplitude-list"></div>
   </section>
 
@@ -273,11 +294,22 @@
     <div class="card">
       <div class="section-head">
         <div>
+          <h3>Suivi hebdomadaire et sur deux semaines</h3>
+          <div class="muted">Conduite : maximum 56 h par semaine et 90 h sur deux semaines consécutives.</div>
+        </div>
+      </div>
+      <div id="weeklySummaryGroups" class="period-list"></div>
+    </div>
+    <div class="card">
+      <div class="section-head">
+        <div>
           <h3>Repos entre les amplitudes</h3>
+          <div class="muted">Un repos journalier de 9 h à moins de 11 h est réduit. Un repos hebdomadaire de 24 h à moins de 45 h est réduit.</div>
         </div>
       </div>
       <div id="restList" class="rest-list"></div>
     </div>
+    <div class="warning">Cette synthèse est une estimation, pas un bulletin de paie officiel. Le calcul des heures supplémentaires dépend de la catégorie du conducteur, de la période de décompte et de l'accord applicable. Les frais ne sont pas du salaire et les cotisations, retenues, primes non saisies et congés ne sont pas calculés.</div>
   </section>
 
   <section id="tab-bulletins" class="tab">
@@ -403,7 +435,7 @@
     </div>
   </section>
 
-  <div class="footer-note">Chrono SPL · Version 2.2 · Fonctionne hors connexion après installation</div>
+  <div class="footer-note">Chrono SPL · Version 2.3 · Fonctionne hors connexion après installation</div>
 </main>
 <div id="printArea"></div>
 
@@ -717,6 +749,7 @@
       return;
     }
     const watchMap=computeDrivingWatch(sorted);
+    const weekBuckets=getDailyBuckets();
     const byMonth=new Map();
     sorted.forEach(amp=>{
       const monthKey=amp.date.slice(0,7);
@@ -734,9 +767,10 @@
       const weekHtml=[...byWeek.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([weekKey,weekAmps],weekIndex)=>{
         const weekArchived=isPeriodArchived("week",weekKey);
         const locked=monthArchived||weekArchived;
+        const weekTotals=calculateWeekTotals(weekKey,weekBuckets);
         const cards=weekAmps.map(amp=>cardHtml(amp,sorted.findIndex(x=>x.id===amp.id),sorted,watchMap,locked)).join("");
         return `<details class="period-group week-group" ${!locked&&weekIndex===0?"open":""}>
-          <summary><span class="period-summary-main">${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
+          <summary><span class="period-summary-main"><span>${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span><span class="week-inline-stats"><span class="week-inline-stat">Conduite : ${durationText(weekTotals.driveMinutes)}</span><span class="week-inline-stat">Travail : ${durationText(weekTotals.workedMinutes)}</span></span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
           <div class="period-actions">
             <button class="${weekArchived?"secondary":""} small" data-action="${weekArchived?"unarchive-week":"archive-week"}" data-period-key="${weekKey}">${weekArchived?"Réouvrir la semaine":"Archiver la semaine · paiement reçu"}</button>
             ${weekArchived?`<span class="period-locked-note">Paiement reçu · saisies verrouillées</span>`:""}
@@ -915,6 +949,17 @@
     const end=`${endDate.getFullYear()}-${String(endDate.getMonth()+1).padStart(2,"0")}-${String(endDate.getDate()).padStart(2,"0")}`;
     return {start,end};
   }
+  function calculateWeekTotals(key,buckets=getDailyBuckets()) {
+    const {start,end}=periodRange("week",key);
+    let driveMinutes=0,otherMinutes=0;
+    Object.values(buckets).forEach(b=>{
+      if(b.date>=start&&b.date<end){
+        driveMinutes+=b.driveMinutes||0;
+        otherMinutes+=b.otherMinutes||0;
+      }
+    });
+    return {start,end,driveMinutes,otherMinutes,workedMinutes:driveMinutes+otherMinutes};
+  }
   function calculatePeriodPay(type,key,buckets=getDailyBuckets()) {
     const {start,end}=periodRange(type,key);
     const totals={driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0};
@@ -1008,9 +1053,64 @@
     $("#weeklyBulletins").innerHTML=weeks.length?weeks.map(key=>bulletinCardHtml("week",key,calculatePeriodPay("week",key,buckets))).join(""):`<div class="empty">Aucune semaine avec des heures ou des frais enregistrés.</div>`;
     $("#monthlyBulletins").innerHTML=months.length?months.map(key=>bulletinCardHtml("month",key,calculatePeriodPay("month",key,buckets))).join(""):`<div class="empty">Aucun mois avec des heures ou des frais enregistrés.</div>`;
   }
+  function summaryWeekKeys(filter,buckets) {
+    const keys=new Set(getPeriodKeys("week",buckets));
+    const now=new Date();
+    const currentWeek=weekStart(localDate(now.getTime()));
+    if(filter==="week") return [currentWeek];
+    if(filter==="month") {
+      const monthKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+      const {start,end}=periodRange("month",monthKey);
+      const visible=[...keys].filter(key=>{
+        const range=periodRange("week",key);
+        return range.start<end&&range.end>start;
+      });
+      const currentRange=periodRange("week",currentWeek);
+      if(visible.length&&currentRange.start<end&&currentRange.end>start&&!visible.includes(currentWeek))visible.push(currentWeek);
+      return visible.sort((a,b)=>b.localeCompare(a));
+    }
+    if(keys.size)keys.add(currentWeek);
+    return [...keys].sort((a,b)=>b.localeCompare(a));
+  }
+  function renderWeeklySummary(filter,buckets) {
+    const target=$("#weeklySummaryGroups");
+    if(!target)return;
+    const keys=summaryWeekKeys(filter,buckets);
+    if(!keys.length){target.innerHTML=`<div class="empty">Aucune semaine avec du temps de conduite ou de travail enregistré.</div>`;return;}
+    target.innerHTML=keys.map((key,index)=>{
+      const current=calculateWeekTotals(key,buckets);
+      const previousKey=addDays(key,-7);
+      const previous=calculateWeekTotals(previousKey,buckets);
+      const twoWeekDrive=current.driveMinutes+previous.driveMinutes;
+      const weeklyOver=current.driveMinutes>56*60;
+      const twoWeekOver=twoWeekDrive>90*60;
+      const {start,end}=periodRange("week",key);
+      const days=Object.values(buckets).filter(b=>b.date>=start&&b.date<end&&(b.driveMinutes+b.otherMinutes)>0).sort((a,b)=>a.date.localeCompare(b.date));
+      const detail=`Semaine précédente (${dateText(previousKey)} au ${dateText(addDays(key,-1))}) : ${durationText(previous.driveMinutes)} + semaine affichée : ${durationText(current.driveMinutes)} = ${durationText(twoWeekDrive)}.`;
+      const dayRows=days.length?days.map(b=>`<div class="week-day-row"><span>${esc(dateText(b.date))}</span><strong>${durationText(b.driveMinutes)}</strong><strong>${durationText(b.otherMinutes)}</strong><strong>${durationText(b.driveMinutes+b.otherMinutes)}</strong></div>`).join(""):`<div class="muted">Aucune activité enregistrée cette semaine.</div>`;
+      return `<details class="period-group week-summary-group" ${index===0?"open":""}>
+        <summary>
+          <span class="week-summary-main"><span>${esc(weekPeriodLabel(key))}</span><span class="period-summary-meta">Conduite hebdomadaire et cumul glissant sur deux semaines</span></span>
+          <span class="week-summary-stats">
+            <span class="week-stat ${weeklyOver?"over-limit":""}"><span>Conduite · semaine</span><strong>${durationText(current.driveMinutes)}</strong>${weeklyOver?`<em>Dépassement de 56 h</em>`:""}</span>
+            <span class="week-stat"><span>Travail · semaine</span><strong>${durationText(current.workedMinutes)}</strong></span>
+            <span class="week-stat ${twoWeekOver?"over-limit":""}"><span>Conduite · 2 semaines</span><strong>${durationText(twoWeekDrive)}</strong>${twoWeekOver?`<em>Dépassement de 90 h</em>`:""}</span>
+          </span>
+        </summary>
+        <div class="week-breakdown">
+          <div class="week-detail">${detail}</div>
+          <div class="week-day-list">
+            <div class="week-day-row" style="font-weight:800;background:#f8fafc"><span>Jour</span><span style="text-align:right">Conduite</span><span style="text-align:right">Autres tâches</span><span style="text-align:right">Travail</span></div>
+            ${dayRows}
+          </div>
+        </div>
+      </details>`;
+    }).join("");
+  }
   function renderSummary() {
     const filter=$("#periodFilter")?.value||"all";
     const buckets=getDailyBuckets();
+    renderWeeklySummary(filter,buckets);
     let pay;
     if(filter==="month"){
       const now=new Date(),key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;

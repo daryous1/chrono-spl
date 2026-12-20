@@ -1,4 +1,4 @@
-# Chrono SPL – PWA version 2.2
+# Chrono SPL – PWA version 2.3
 
 ## Contenu
 - `index.html` : application
@@ -10,6 +10,13 @@
 Une PWA doit être servie depuis une adresse HTTPS (ou depuis `localhost` pour les tests).
 Tu peux publier le contenu de ce dossier sur GitHub Pages, Netlify ou un autre hébergement HTTPS.
 Ensuite, ouvre l'adresse depuis Chrome/Edge/Opera et utilise le menu du navigateur « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+
+## Nouveautés de la version 2.3
+- Dans la page Saisie chrono, chaque barre de semaine affiche le total de conduite et le total de travail (conduite + autres tâches).
+- Dans la Synthèse, les semaines sont regroupées dans une section dédiée, avec le détail quotidien de la conduite, des autres tâches et du travail.
+- Le total de conduite hebdomadaire est signalé en rouge au-delà de 56 h.
+- Le cumul de conduite sur deux semaines consécutives (semaine affichée + semaine précédente) est calculé et signalé en rouge au-delà de 90 h.
+- Les contrôles hebdomadaires utilisent les semaines du lundi au dimanche ; lorsqu’un filtre mensuel est choisi, les semaines qui chevauchent le mois sont affichées avec leurs totaux de semaine complète.
 
 ## Nouveautés de la version 2.2
 - Les saisies chrono sont regroupées par mois, puis par semaine.
