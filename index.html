@@ -290,8 +290,13 @@
         <select id="periodFilter">
           <option value="all">Tout l'historique</option>
           <option value="month">Ce mois-ci</option>
-          <option value="week">Cette semaine</option>
+          <option value="week">Cette semaine de travail</option>
+          <option value="custom">Entre deux dates</option>
         </select>
+        <div id="customPeriodFields" style="display:none;gap:6px;margin-top:8px">
+          <label for="periodStart">Du</label><input id="periodStart" type="date">
+          <label for="periodEnd">Au</label><input id="periodEnd" type="date">
+        </div>
       </div>
     </div>
     <div id="summaryGrid" class="summary-grid"></div>
@@ -1132,32 +1137,29 @@
   }
   function emptyBucket(date) { return {date,driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0}; }
   function getDailyBuckets() {
+    // Une journée de travail correspond à une amplitude entière, même si elle traverse minuit.
     const buckets={};
     const get=date=>buckets[date]||(buckets[date]=emptyBucket(date));
-    function addWorkInterval(startTs,endTs,type) {
-      let cursor=startTs;
+    function calendarPremiums(startTs,endTs) {
+      let sunday=0,holiday=0,cursor=startTs;
       while(cursor<endTs){
         const d=new Date(cursor);
         const nextMidnight=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
         const pieceEnd=Math.min(endTs,nextMidnight);
-        const date=localDate(cursor), mins=(pieceEnd-cursor)/60000;
-        const b=get(date);
-        if(type==="drive")b.driveMinutes+=mins;else b.otherMinutes+=mins;
-        b.nightMinutes+=nightOverlapMinutes(cursor,pieceEnd);
-        const weekday=new Date(`${date}T12:00:00`).getDay();
-        if(weekday===0)b.sundayMinutes+=mins;
-        if(isHoliday(date))b.holidayMinutes+=mins;
+        const date=localDate(cursor),mins=(pieceEnd-cursor)/60000;
+        if(d.getDay()===0)sunday+=mins;
+        if(isHoliday(date))holiday+=mins;
         cursor=pieceEnd;
       }
+      return {sunday,holiday};
     }
     sortedAmplitudes().forEach(amp=>{
-      const c=calcAmplitude(amp);
+      const c=calcAmplitude(amp),b=get(amp.date);
       c.rows.forEach(row=>{
-        if(row.drive>0)addWorkInterval(row.driveStartTs,row.driveEndTs,"drive");
-        if(row.other>0)addWorkInterval(row.otherStartTs,row.otherEndTs,"other");
+        if(row.drive>0){b.driveMinutes+=row.drive;b.nightMinutes+=nightOverlapMinutes(row.driveStartTs,row.driveEndTs);const x=calendarPremiums(row.driveStartTs,row.driveEndTs);b.sundayMinutes+=x.sunday;b.holidayMinutes+=x.holiday;}
+        if(row.other>0){b.otherMinutes+=row.other;b.nightMinutes+=nightOverlapMinutes(row.otherStartTs,row.otherEndTs);const x=calendarPremiums(row.otherStartTs,row.otherEndTs);b.sundayMinutes+=x.sunday;b.holidayMinutes+=x.holiday;}
       });
-      const fee=allowanceTotal(amp);
-      if(fee)get(amp.date).fees+=fee;
+      b.fees+=allowanceTotal(amp);
     });
     return buckets;
   }
@@ -1185,12 +1187,17 @@
     return {start:key,end:addDays(key,1),driveMinutes:0,otherMinutes:0,workedMinutes:0};
   }
   function calculatePeriodPay(type,key,buckets=getDailyBuckets()) {
-    const {start,end}=periodRange(type,key);
     const totals={driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0};
+    let selectedDates=new Set();
+    if(type==="week"){
+      const group=getOperationalWeeks().find(g=>g.key===key);
+      (group?.amps||[]).forEach(a=>selectedDates.add(a.date));
+    } else {
+      const {start,end}=periodRange(type,key);
+      Object.keys(buckets).forEach(date=>{if(date>=start&&date<end)selectedDates.add(date);});
+    }
     Object.values(buckets).forEach(b=>{
-      if(b.date>=start&&b.date<end){
-        Object.keys(totals).forEach(k=>totals[k]+=b[k]||0);
-      }
+      if(selectedDates.has(b.date)) Object.keys(totals).forEach(k=>totals[k]+=b[k]||0);
     });
     const workedMinutes=totals.driveMinutes+totals.otherMinutes;
     const settings=state.settings;
@@ -1219,15 +1226,14 @@
     return out;
   }
   function getPeriodKeys(type,buckets=getDailyBuckets()) {
+    if(type==="week") return getOperationalWeeks().filter(g=>g.amps.some(a=>{const b=buckets[a.date];return b&&(b.driveMinutes+b.otherMinutes+b.fees)>0;})).map(g=>g.key).reverse();
     const keys=new Set();
-    Object.values(buckets).forEach(b=>{
-      if((b.driveMinutes+b.otherMinutes+b.fees)>0)keys.add(type==="week"?weekStart(b.date):b.date.slice(0,7));
-    });
+    Object.values(buckets).forEach(b=>{if((b.driveMinutes+b.otherMinutes+b.fees)>0)keys.add(b.date.slice(0,7));});
     return [...keys].sort((a,b)=>b.localeCompare(a));
   }
   function periodLabel(type,key) {
+    if(type==="week"){const g=getOperationalWeeks().find(x=>x.key===key);return g?g.label:`Semaine de travail débutant le ${dateText(key)}`;}
     const {start,end}=periodRange(type,key);
-    if(type==="week")return `Semaine du ${dateText(start)} au ${dateText(addDays(end,-1))}`;
     const [y,m]=key.split("-").map(Number);
     return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
   }
@@ -1278,10 +1284,10 @@
     $("#monthlyBulletins").innerHTML=months.length?months.map(key=>bulletinCardHtml("month",key,calculatePeriodPay("month",key,buckets))).join(""):`<div class="empty">Aucun mois avec des heures ou des frais enregistrés.</div>`;
   }
   function summaryWeekKeys(filter,buckets) {
-    const groups=getOperationalWeeks();
-    let visible=groups;
+    const groups=getOperationalWeeks();let visible=groups;
     if(filter==="week") visible=groups.slice(-1);
-    if(filter==="month") { const now=new Date(), monthKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`; visible=groups.filter(g=>g.startDate.slice(0,7)===monthKey || g.endDate.slice(0,7)===monthKey); }
+    if(filter==="month"){const now=new Date(),mk=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;visible=groups.filter(g=>g.amps.some(a=>a.date.slice(0,7)===mk));}
+    if(filter==="custom") {const a=$("#periodStart")?.value||"0000-00-00",b=$("#periodEnd")?.value||"9999-99-99";visible=groups.filter(g=>g.amps.some(x=>x.date>=a&&x.date<=b));}
     return visible.slice().reverse().map(g=>g.key);
   }
   function renderWeeklySummary(filter,buckets,dailyDriveMap) {
@@ -1305,7 +1311,7 @@
       const group=operationalGroups[groupIndex];
       const start=group?.startDate||key, end=group?.endDate||key;
       const groupIds=new Set(group?.amps.map(a=>a.id)||[]);
-      const days=Object.values(buckets).filter(b=>b.date>=start&&b.date<=end&&(b.driveMinutes+b.otherMinutes)>0).sort((a,b)=>b.date.localeCompare(a.date));
+      const days=(group?.amps||[]).map(amp=>{const c=calcAmplitude(amp);return {date:amp.date,driveMinutes:c.drive,otherMinutes:c.other};}).filter(b=>(b.driveMinutes+b.otherMinutes)>0).sort((a,b)=>b.date.localeCompare(a.date));
       const detail=`Semaine précédente (${previousGroup?dateText(previousGroup.startDate)+" au "+dateText(previousGroup.endDate):"non disponible"}) : ${durationText(previous.driveMinutes)} + semaine affichée : ${durationText(current.driveMinutes)} = ${durationText(twoWeekDrive)}.`;
       const dayRows=days.length?days.map(b=>`<div class="week-day-row"><span>${esc(dateText(b.date))}</span><strong>${durationText(b.driveMinutes)}</strong><strong>${durationText(b.otherMinutes)}</strong><strong>${durationText(b.driveMinutes+b.otherMinutes)}</strong></div>`).join(""):`<div class="muted">Aucune activité enregistrée cette semaine.</div>`;
       return `<details class="period-group week-summary-group" ${index===0?"open":""}>
@@ -1334,27 +1340,13 @@
     const amps=sortedAmplitudes();
     const dailyDriveMap=computeDailyDrivingMap(amps).byAmp;
     renderWeeklySummary(filter,buckets,dailyDriveMap);
-    let pay;
-    if(filter==="month"){
-      const now=new Date(),key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
-      pay=calculatePeriodPay("month",key,buckets);
-    }else if(filter==="week"){
-      const now=new Date(),date=localDate(now.getTime()),key=weekStart(date);
-      pay=calculatePeriodPay("week",key,buckets);
-    }else{
-      const weeks=getPeriodKeys("week",buckets).map(key=>calculatePeriodPay("week",key,buckets));
-      pay=sumPayObjects(weeks);
-    }
     let shownAmps=amps;
-    const now=new Date();
-    if(filter==="month"){
-      const key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
-      shownAmps=amps.filter(a=>a.date.slice(0,7)===key);
-    }
-    if(filter==="week"){
-      const start=weekStart(localDate(now.getTime())),end=addDays(start,7);
-      shownAmps=amps.filter(a=>a.date>=start&&a.date<end);
-    }
+    const now=new Date(),monthKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+    if(filter==="month") shownAmps=amps.filter(a=>a.date.slice(0,7)===monthKey);
+    if(filter==="week"){const g=getOperationalWeeks().slice(-1)[0];shownAmps=g?g.amps:[];}
+    if(filter==="custom"){const a=$("#periodStart")?.value||"0000-00-00",b=$("#periodEnd")?.value||"9999-99-99";shownAmps=amps.filter(x=>x.date>=a&&x.date<=b);}
+    const payBuckets={};Object.values(buckets).forEach(b=>{if(shownAmps.some(a=>a.date===b.date))payBuckets[b.date]=b;});
+    const pay=(()=>{const t={driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0};Object.values(payBuckets).forEach(b=>Object.keys(t).forEach(k=>t[k]+=b[k]||0));const workedMinutes=t.driveMinutes+t.otherMinutes;const rate=Number(state.settings.hourlyRate)||0;const normal=(Number(state.settings.normalHoursMonth)||0)*(filter==="week"?12/52:1);const overtimeMinutes=Math.max(0,workedMinutes-normal*60);const tier1=Math.min(overtimeMinutes,(Number(state.settings.overtimeFirstTierHoursWeek)||0)*60);const tier2=Math.max(0,overtimeMinutes-tier1);const overtimePremium=tier1/60*rate*(Number(state.settings.overtimeTier1Percent)||0)/100+tier2/60*rate*(Number(state.settings.overtimeTier2Percent)||0)/100;const nightPremium=t.nightMinutes/60*rate*(Number(state.settings.nightPercent)||0)/100,sundayPremium=t.sundayMinutes/60*rate*(Number(state.settings.sundayPercent)||0)/100,holidayPremium=t.holidayMinutes/60*rate*(Number(state.settings.holidayPercent)||0)/100;const basePay=workedMinutes/60*rate;return {...t,workedMinutes,overtimeMinutes,overtimePremium,nightPremium,sundayPremium,holidayPremium,basePay,premiums:overtimePremium+nightPremium+sundayPremium+holidayPremium,total:basePay+overtimePremium+nightPremium+sundayPremium+holidayPremium+t.fees};})();
     const watchMap=computeDrivingWatch(amps);
     let maxContinuous=0,overruns=0,maxDailyDriving=0,dailyExtensions=0,dailyOverruns=0;
     shownAmps.forEach(a=>{
@@ -1541,7 +1533,8 @@
       saveState();renderSummary();renderBulletins();
     });
   });
-  $("#periodFilter").addEventListener("change",renderSummary);
+  $("#periodFilter").addEventListener("change",()=>{const box=$("#customPeriodFields");if(box)box.style.display=$("#periodFilter").value==="custom"?"grid":"none";renderSummary();});
+  ["#periodStart","#periodEnd"].forEach(sel=>$(sel)?.addEventListener("change",renderSummary));
   $$("nav button").forEach(btn=>btn.addEventListener("click",()=>{
     $$("nav button").forEach(b=>b.classList.toggle("active",b===btn));
     $$(".tab").forEach(t=>t.classList.toggle("active",t.id===`tab-${btn.dataset.tab}`));
