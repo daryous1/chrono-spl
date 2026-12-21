@@ -628,12 +628,13 @@
   function computeDailyDrivingMap(sorted) {
     const periods=[];
     let active=null, previousEnd=null;
+    const operationalGroups=getOperationalWeeks(sorted);
     sorted.forEach(amp=>{
       const calc=calcAmplitude(amp);
       if(active && previousEnd!==null && calc.startTs-previousEnd>=9*60*60000){
         periods.push(active);active=null;
       }
-      if(!active)active={startDate:amp.date,weekKey:weekStart(amp.date),driveMinutes:0,ampIds:[]};
+      if(!active)active={startDate:amp.date,weekKey:operationalWeekForAmp(amp,operationalGroups),driveMinutes:0,ampIds:[]};
       active.driveMinutes+=calc.drive;
       active.ampIds.push(amp.id);
       previousEnd=calc.endTs;
@@ -661,6 +662,31 @@
     return {periods,byAmp,extensionsByWeek};
   }
 
+  function computeDailyServiceMap(sorted) {
+    const periods=[]; let active=null, previousEnd=null;
+    sorted.forEach(amp=>{
+      const calc=calcAmplitude(amp);
+      if(active && previousEnd!==null && calc.startTs-previousEnd>=9*60*60000){periods.push(active);active=null;}
+      if(!active)active={startDate:amp.date,workMinutes:0,nightMinutes:0,ampIds:[]};
+      active.workMinutes+=calc.worked;
+      calc.rows.forEach(row=>{
+        active.nightMinutes+=nightOverlapMinutes(row.driveStartTs,row.driveEndTs)+nightOverlapMinutes(row.otherStartTs,row.otherEndTs);
+      });
+      active.ampIds.push(amp.id); previousEnd=calc.endTs;
+    });
+    if(active)periods.push(active);
+    const byAmp=new Map();
+    periods.forEach(period=>{
+      period.limitMinutes=period.nightMinutes>0?10*60:12*60;
+      period.overLimit=period.workMinutes>period.limitMinutes;
+      period.ampIds.forEach((id,index)=>byAmp.set(id,{...period,showBadge:index===period.ampIds.length-1}));
+    });
+    return {periods,byAmp};
+  }
+  function serviceLimitBadge(period) {
+    if(!period||!period.showBadge||!period.overLimit)return "";
+    return `<span class="pill red">Dépassement temps de service · ${durationText(period.workMinutes)} / ${durationText(period.limitMinutes)}</span>`;
+  }
   function buildRestIntervals(sorted) {
     const intervals=[];
     for(let i=1;i<sorted.length;i++){
@@ -810,6 +836,22 @@
     const [y,m]=key.split("-").map(Number);
     return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
   }
+  function getOperationalWeeks(sorted=sortedAmplitudes()) {
+    const groups=[]; let current=null, previousEnd=null;
+    sorted.forEach(amp=>{
+      const calc=calcAmplitude(amp);
+      if(current && previousEnd!==null && calc.startTs-previousEnd>=24*60*60000){
+        current.endTs=previousEnd; current.endDate=localDate(previousEnd-1); groups.push(current); current=null;
+      }
+      if(!current) current={key:amp.date,amps:[],startTs:calc.startTs,startDate:amp.date,endTs:calc.endTs,endDate:amp.date};
+      current.amps.push(amp); current.endTs=calc.endTs; current.endDate=localDate(calc.endTs);
+      previousEnd=calc.endTs;
+    });
+    if(current)groups.push(current);
+    groups.forEach((g,i)=>{g.index=i;g.label=`Semaine de travail · ${dateText(g.startDate)}${g.endDate!==g.startDate?` au ${dateText(g.endDate)}`:""}`;});
+    return groups;
+  }
+  function operationalWeekForAmp(amp,groups=getOperationalWeeks()) { return groups.find(g=>g.amps.some(a=>a.id===amp.id))?.key || amp.date; }
   function weekPeriodLabel(key) {
     return `Semaine du ${dateText(key)} au ${dateText(addDays(key,6))}`;
   }
@@ -833,6 +875,7 @@
     const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
     const ampWatch=watchMap.get(amp.id)||{max:0};
     const dailyDrive=dailyDriveMap.get(amp.id);
+    const servicePeriod=computeDailyServiceMap(sorted).byAmp.get(amp.id);
     const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${restBadgeText(interval)}</span>` : "";
     const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
     const al=amp.allowances||{};
@@ -847,6 +890,7 @@
           ${ampWatchBadge(ampWatch)}
           ${dailyDriveBadge(dailyDrive)}
           ${amplitudeLimitBadge(calc)}
+          ${serviceLimitBadge(servicePeriod)}
           <span class="pill neutral" data-summary-fees>${euro(fees)} frais</span>
           <span class="pill neutral" data-summary-pay>${euro(pay)} base</span>
         </div>
@@ -912,8 +956,9 @@
     const monthHtml=[...byMonth.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([monthKey,monthAmps],monthIndex)=>{
       const monthArchived=isPeriodArchived("month",monthKey);
       const byWeek=new Map();
+      const operationalGroups=getOperationalWeeks(sorted);
       monthAmps.forEach(amp=>{
-        const weekKey=weekStart(amp.date);
+        const weekKey=operationalWeekForAmp(amp,operationalGroups);
         if(!byWeek.has(weekKey))byWeek.set(weekKey,[]);
         byWeek.get(weekKey).push(amp);
       });
@@ -923,9 +968,9 @@
         const weekTotals=calculateWeekTotals(weekKey,weekBuckets);
         const extendedDays=dailyDriveData.periods.filter(period=>period.weekKey===weekKey&&period.usesExtension);
         const extensionOver=extendedDays.some(d=>d.overLimit)||extendedDays.length>2;
-        const cards=weekAmps.map(amp=>cardHtml(amp,sorted.findIndex(x=>x.id===amp.id),sorted,watchMap,dailyDriveMap,locked)).join("");
+        const cards=[...weekAmps].reverse().map(amp=>cardHtml(amp,sorted.findIndex(x=>x.id===amp.id),sorted,watchMap,dailyDriveMap,locked)).join("");
         return `<details class="period-group week-group" data-week-group="${weekKey}" ${!locked&&weekIndex===0?"open":""}>
-          <summary><span class="period-summary-main"><span>${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span><span class="week-inline-stats"><span class="week-inline-stat" data-week-drive>Conduite : ${durationText(weekTotals.driveMinutes)}</span><span class="week-inline-stat" data-week-work>Travail : ${durationText(weekTotals.workedMinutes)}</span><span class="week-inline-stat ${extensionOver?"over-limit":""}" data-week-extensions>Journées &gt;9 h : ${extendedDays.length}/2</span></span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
+          <summary><span class="period-summary-main"><span>${esc(weekPeriodLabel(weekKey))}<span class="period-summary-meta">${weekAmps.length} amplitude(s)</span></span><span class="week-inline-stats"><span class="week-inline-stat" data-week-drive>Conduite : ${durationText(weekTotals.driveMinutes)}</span><span class="week-inline-stat ${weekTotals.workedMinutes>56*60?"over-limit":""}" data-week-work>Service : ${durationText(weekTotals.workedMinutes)} / 56 h</span><span class="week-inline-stat ${extensionOver?"over-limit":""}" data-week-extensions>Journées &gt;9 h : ${extendedDays.length}/2</span></span></span>${weekArchived?`<span class="pill green">Archivée</span>`:monthArchived?`<span class="pill green">Mois archivé</span>`:""}</summary>
           <div class="period-actions">
             <button class="${weekArchived?"secondary":""} small" data-action="${weekArchived?"unarchive-week":"archive-week"}" data-period-key="${weekKey}">${weekArchived?"Réouvrir la semaine":"Archiver la semaine · paiement reçu"}</button>
             ${weekArchived?`<span class="period-locked-note">Paiement reçu · saisies verrouillées</span>`:""}
@@ -1037,7 +1082,7 @@
       const workEl=group.querySelector('[data-week-work]');
       const extensionEl=group.querySelector('[data-week-extensions]');
       if(driveEl)driveEl.textContent=`Conduite : ${durationText(totals.driveMinutes)}`;
-      if(workEl)workEl.textContent=`Travail : ${durationText(totals.workedMinutes)}`;
+      if(workEl){workEl.textContent=`Service : ${durationText(totals.workedMinutes)} / 56 h`;workEl.classList.toggle('over-limit',totals.workedMinutes>56*60);}
       if(extensionEl){extensionEl.textContent=`Journées >9 h : ${extended.length}/2`;extensionEl.classList.toggle('over-limit',over);}
     });
   }
@@ -1132,15 +1177,12 @@
     return {start,end};
   }
   function calculateWeekTotals(key,buckets=getDailyBuckets()) {
-    const {start,end}=periodRange("week",key);
+    const group=getOperationalWeeks().find(g=>g.key===key);
     let driveMinutes=0,otherMinutes=0;
-    Object.values(buckets).forEach(b=>{
-      if(b.date>=start&&b.date<end){
-        driveMinutes+=b.driveMinutes||0;
-        otherMinutes+=b.otherMinutes||0;
-      }
-    });
-    return {start,end,driveMinutes,otherMinutes,workedMinutes:driveMinutes+otherMinutes};
+    if(group){ group.amps.forEach(amp=>{const c=calcAmplitude(amp);driveMinutes+=c.drive;otherMinutes+=c.other;});
+      return {start:group.startDate,end:addDays(group.endDate,1),driveMinutes,otherMinutes,workedMinutes:driveMinutes+otherMinutes};
+    }
+    return {start:key,end:addDays(key,1),driveMinutes:0,otherMinutes:0,workedMinutes:0};
   }
   function calculatePeriodPay(type,key,buckets=getDailyBuckets()) {
     const {start,end}=periodRange(type,key);
@@ -1236,23 +1278,11 @@
     $("#monthlyBulletins").innerHTML=months.length?months.map(key=>bulletinCardHtml("month",key,calculatePeriodPay("month",key,buckets))).join(""):`<div class="empty">Aucun mois avec des heures ou des frais enregistrés.</div>`;
   }
   function summaryWeekKeys(filter,buckets) {
-    const keys=new Set(getPeriodKeys("week",buckets));
-    const now=new Date();
-    const currentWeek=weekStart(localDate(now.getTime()));
-    if(filter==="week") return [currentWeek];
-    if(filter==="month") {
-      const monthKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
-      const {start,end}=periodRange("month",monthKey);
-      const visible=[...keys].filter(key=>{
-        const range=periodRange("week",key);
-        return range.start<end&&range.end>start;
-      });
-      const currentRange=periodRange("week",currentWeek);
-      if(visible.length&&currentRange.start<end&&currentRange.end>start&&!visible.includes(currentWeek))visible.push(currentWeek);
-      return visible.sort((a,b)=>b.localeCompare(a));
-    }
-    if(keys.size)keys.add(currentWeek);
-    return [...keys].sort((a,b)=>b.localeCompare(a));
+    const groups=getOperationalWeeks();
+    let visible=groups;
+    if(filter==="week") visible=groups.slice(-1);
+    if(filter==="month") { const now=new Date(), monthKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`; visible=groups.filter(g=>g.startDate.slice(0,7)===monthKey || g.endDate.slice(0,7)===monthKey); }
+    return visible.slice().reverse().map(g=>g.key);
   }
   function renderWeeklySummary(filter,buckets,dailyDriveMap) {
     const target=$("#weeklySummaryGroups");
@@ -1261,23 +1291,29 @@
     if(!keys.length){target.innerHTML=`<div class="empty">Aucune semaine avec du temps de conduite ou de travail enregistré.</div>`;return;}
     target.innerHTML=keys.map((key,index)=>{
       const current=calculateWeekTotals(key,buckets);
-      const previousKey=addDays(key,-7);
-      const previous=calculateWeekTotals(previousKey,buckets);
+      const operationalGroups=getOperationalWeeks();
+      const groupIndex=operationalGroups.findIndex(g=>g.key===key);
+      const previousGroup=groupIndex>0?operationalGroups[groupIndex-1]:null;
+      const previousKey=previousGroup?.key||"";
+      const previous=previousGroup?calculateWeekTotals(previousKey,buckets):{driveMinutes:0,workedMinutes:0};
       const twoWeekDrive=current.driveMinutes+previous.driveMinutes;
       const weeklyOver=current.driveMinutes>56*60;
+      const serviceOver=current.workedMinutes>56*60;
       const twoWeekOver=twoWeekDrive>90*60;
       const extensionPeriods=[...new Map([...dailyDriveMap.values()].filter(d=>d.showBadge&&d.weekKey===key&&d.usesExtension).map(d=>[d.periodIndex,d])).values()];
       const dailyOver=extensionPeriods.some(d=>d.overLimit)||extensionPeriods.length>2;
-      const {start,end}=periodRange("week",key);
-      const days=Object.values(buckets).filter(b=>b.date>=start&&b.date<end&&(b.driveMinutes+b.otherMinutes)>0).sort((a,b)=>a.date.localeCompare(b.date));
-      const detail=`Semaine précédente (${dateText(previousKey)} au ${dateText(addDays(key,-1))}) : ${durationText(previous.driveMinutes)} + semaine affichée : ${durationText(current.driveMinutes)} = ${durationText(twoWeekDrive)}.`;
+      const group=operationalGroups[groupIndex];
+      const start=group?.startDate||key, end=group?.endDate||key;
+      const groupIds=new Set(group?.amps.map(a=>a.id)||[]);
+      const days=Object.values(buckets).filter(b=>b.date>=start&&b.date<=end&&(b.driveMinutes+b.otherMinutes)>0).sort((a,b)=>b.date.localeCompare(a.date));
+      const detail=`Semaine précédente (${previousGroup?dateText(previousGroup.startDate)+" au "+dateText(previousGroup.endDate):"non disponible"}) : ${durationText(previous.driveMinutes)} + semaine affichée : ${durationText(current.driveMinutes)} = ${durationText(twoWeekDrive)}.`;
       const dayRows=days.length?days.map(b=>`<div class="week-day-row"><span>${esc(dateText(b.date))}</span><strong>${durationText(b.driveMinutes)}</strong><strong>${durationText(b.otherMinutes)}</strong><strong>${durationText(b.driveMinutes+b.otherMinutes)}</strong></div>`).join(""):`<div class="muted">Aucune activité enregistrée cette semaine.</div>`;
       return `<details class="period-group week-summary-group" ${index===0?"open":""}>
         <summary>
-          <span class="week-summary-main"><span>${esc(weekPeriodLabel(key))}</span><span class="period-summary-meta">Conduite hebdomadaire et cumul glissant sur deux semaines</span></span>
+          <span class="week-summary-main"><span>${esc(group?.label||weekPeriodLabel(key))}</span><span class="period-summary-meta">Conduite hebdomadaire et cumul glissant sur deux semaines</span></span>
           <span class="week-summary-stats">
             <span class="week-stat ${weeklyOver?"over-limit":""}"><span>Conduite · semaine</span><strong>${durationText(current.driveMinutes)}</strong>${weeklyOver?`<em>Dépassement de 56 h</em>`:""}</span>
-            <span class="week-stat"><span>Travail · semaine</span><strong>${durationText(current.workedMinutes)}</strong></span>
+            <span class="week-stat ${serviceOver?"over-limit":""}"><span>Temps de service · semaine</span><strong>${durationText(current.workedMinutes)}</strong>${serviceOver?`<em>Dépassement de 56 h</em>`:""}</span>
             <span class="week-stat ${dailyOver?"over-limit":""}"><span>Journées au-delà de 9 h</span><strong>${extensionPeriods.length}/2</strong>${dailyOver?`<em>Dépassement conduite journalière</em>`:""}</span>
             <span class="week-stat ${twoWeekOver?"over-limit":""}"><span>Conduite · 2 semaines</span><strong>${durationText(twoWeekDrive)}</strong>${twoWeekOver?`<em>Dépassement de 90 h</em>`:""}</span>
           </span>
