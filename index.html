@@ -222,7 +222,17 @@
       body.printing #printArea .print-total { font-size:20px;font-weight:900;margin-top:18px;border-top:2px solid #111;padding-top:12px; }
       body.printing #printArea .print-note { font-size:10px;color:#555;margin-top:22px; }
     }
-  </style>
+  
+    details.month-group > summary {font-size:19px;min-height:58px;}
+    details.month-group.active-month > summary {background:#e5f5e9;color:#176534;}
+    details.month-group.archived-month > summary {background:#eceff1;color:#59636e;}
+    details.week-summary-group.active-month > summary {background:#e5f5e9;}
+    details.week-summary-group.archived-month > summary {background:#eceff1;}
+    .summary-range {display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:8px}
+    .summary-range label {display:block;font-size:12px;color:var(--muted)}
+    .summary-range input {padding:8px;border:1px solid var(--line);border-radius:8px}
+
+</style>
 </head>
 <body>
 <header>
@@ -289,9 +299,11 @@
         <label for="periodFilter">Période</label>
         <select id="periodFilter">
           <option value="all">Tout l'historique</option>
-          <option value="month">Ce mois-ci</option>
           <option value="week">Cette semaine</option>
+          <option value="month">Ce mois-ci</option>
+          <option value="custom">Entre deux dates</option>
         </select>
+        <div id="customPeriodFields" class="summary-range" hidden><div><label for="periodStart">Du</label><input type="date" id="periodStart"></div><div><label for="periodEnd">Au</label><input type="date" id="periodEnd"></div></div>
       </div>
     </div>
     <div id="summaryGrid" class="summary-grid"></div>
@@ -587,9 +599,14 @@
   }
   function allowanceTotal(amp) {
     const a=amp.allowances||{};
+    const c=calcAmplitude(amp);
+    const start=new Date(c.startTs), end=new Date(c.endTs);
+    const startMin=start.getHours()*60+start.getMinutes(), endMin=end.getHours()*60+end.getMinutes();
+    const lunch=startMin<11*60+45 && (endMin>14*60+15 || end.getDate()>start.getDate());
+    const dinner=startMin<18*60+45 && (endMin>21*60+15 || end.getDate()>start.getDate());
     const s=state.settings;
-    return (a.lunch?Number(s.mealRate)||0:0) +
-      (a.dinner?Number(s.mealRate)||0:0) +
+    return (lunch?Number(s.mealRate)||0:0) +
+      (dinner?Number(s.mealRate)||0:0) +
       (a.snack?Number(s.snackRate)||0:0) +
       (a.overnight?Number(s.overnightRate)||0:0) +
       (Number(a.other)||0);
@@ -834,7 +851,7 @@
   }
   function monthPeriodLabel(key) {
     const [y,m]=key.split("-").map(Number);
-    return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+    const label=new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}); return label.charAt(0).toLocaleUpperCase("fr-FR")+label.slice(1);
   }
   function getOperationalWeeks(sorted=sortedAmplitudes()) {
     const groups=[]; let current=null, previousEnd=null;
@@ -879,6 +896,10 @@
     const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${restBadgeText(interval)}</span>` : "";
     const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
     const al=amp.allowances||{};
+    const ampStart=dateTime(amp.date,amp.startTime), ampEnd=calc.endTs;
+    const sm=new Date(ampStart).getHours()*60+new Date(ampStart).getMinutes(), em=new Date(ampEnd).getHours()*60+new Date(ampEnd).getMinutes();
+    const lunchAuto=sm<705 && (em>855 || localDate(ampEnd)!==amp.date);
+    const dinnerAuto=sm<1125 && (em>1275 || localDate(ampEnd)!==amp.date);
     return `<details class="amp-card ${locked?"locked":""}" data-amp-card="${amp.id}">
       <summary>
         <div class="amp-summary-main">
@@ -917,8 +938,8 @@
         <div class="allowance-area">
           <h3>Frais de déplacement de cette amplitude</h3>
           <div class="allowance-grid" style="margin-top:8px">
-            <label class="checkline"><input type="checkbox" data-allowance="lunch" ${al.lunch?"checked":""} ${locked?"disabled":""}> Repas midi</label>
-            <label class="checkline"><input type="checkbox" data-allowance="dinner" ${al.dinner?"checked":""} ${locked?"disabled":""}> Repas soir</label>
+            <label class="checkline"><input type="checkbox" checked disabled> Repas midi · ${lunchAuto?"Éligible":"Non éligible"}</label>
+            <label class="checkline"><input type="checkbox" checked disabled> Repas soir · ${dinnerAuto?"Éligible":"Non éligible"}</label>
             <label class="checkline"><input type="checkbox" data-allowance="snack" ${al.snack?"checked":""} ${locked?"disabled":""}> Casse-croûte</label>
             <label class="checkline"><input type="checkbox" data-allowance="overnight" ${al.overnight?"checked":""} ${locked?"disabled":""}> Découcher</label>
           </div>
@@ -978,7 +999,7 @@
           <div class="period-content">${cards}</div>
         </details>`;
       }).join("");
-      return `<details class="period-group month-group" ${monthIndex===0?"open":""}>
+      return `<details class="period-group month-group ${monthArchived?"archived-month":"active-month"}" ${monthIndex===0?"open":""}>
         <summary><span class="period-summary-main">${esc(monthPeriodLabel(monthKey))}<span class="period-summary-meta">${monthAmps.length} amplitude(s)</span></span>${monthArchived?`<span class="pill green">Archivé</span>`:""}</summary>
         <div class="period-actions">
           <button class="${monthArchived?"secondary":""} small" data-action="${monthArchived?"unarchive-month":"archive-month"}" data-period-key="${monthKey}">${monthArchived?"Réouvrir le mois":"Archiver le mois · paiement reçu"}</button>
@@ -1133,31 +1154,17 @@
   function emptyBucket(date) { return {date,driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0}; }
   function getDailyBuckets() {
     const buckets={};
-    const get=date=>buckets[date]||(buckets[date]=emptyBucket(date));
-    function addWorkInterval(startTs,endTs,type) {
-      let cursor=startTs;
-      while(cursor<endTs){
-        const d=new Date(cursor);
-        const nextMidnight=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
-        const pieceEnd=Math.min(endTs,nextMidnight);
-        const date=localDate(cursor), mins=(pieceEnd-cursor)/60000;
-        const b=get(date);
-        if(type==="drive")b.driveMinutes+=mins;else b.otherMinutes+=mins;
-        b.nightMinutes+=nightOverlapMinutes(cursor,pieceEnd);
-        const weekday=new Date(`${date}T12:00:00`).getDay();
-        if(weekday===0)b.sundayMinutes+=mins;
-        if(isHoliday(date))b.holidayMinutes+=mins;
-        cursor=pieceEnd;
-      }
-    }
     sortedAmplitudes().forEach(amp=>{
-      const c=calcAmplitude(amp);
+      const c=calcAmplitude(amp); const b=buckets[amp.date]||(buckets[amp.date]=emptyBucket(amp.date));
+      b.driveMinutes+=c.drive; b.otherMinutes+=c.other;
       c.rows.forEach(row=>{
-        if(row.drive>0)addWorkInterval(row.driveStartTs,row.driveEndTs,"drive");
-        if(row.other>0)addWorkInterval(row.otherStartTs,row.otherEndTs,"other");
+        if(row.drive>0)b.nightMinutes+=nightOverlapMinutes(row.driveStartTs,row.driveEndTs);
+        if(row.other>0)b.nightMinutes+=nightOverlapMinutes(row.otherStartTs,row.otherEndTs);
       });
-      const fee=allowanceTotal(amp);
-      if(fee)get(amp.date).fees+=fee;
+      const weekday=new Date(`${amp.date}T12:00:00`).getDay();
+      if(weekday===0)b.sundayMinutes+=c.worked;
+      if(isHoliday(amp.date))b.holidayMinutes+=c.worked;
+      b.fees+=allowanceTotal(amp);
     });
     return buckets;
   }
@@ -1212,6 +1219,19 @@
       start,end,type
     };
   }
+  function calculateCustomPeriodPay(start,end,buckets=getDailyBuckets()) {
+    if(!start||!end||start>end){start="9999-12-31";end="0001-01-01";}
+    const totals={driveMinutes:0,otherMinutes:0,nightMinutes:0,sundayMinutes:0,holidayMinutes:0,fees:0};
+    Object.values(buckets).forEach(b=>{if(b.date>=start&&b.date<=end)Object.keys(totals).forEach(k=>totals[k]+=b[k]||0);});
+    const workedMinutes=totals.driveMinutes+totals.otherMinutes, rate=Number(state.settings.hourlyRate)||0;
+    const normalHours=0,overtimeMinutes=0,overtime1Minutes=0,overtime2Minutes=0;
+    const basePay=workedMinutes/60*rate;
+    const overtimePremium=0,nightPremium=totals.nightMinutes/60*rate*(Number(state.settings.nightPercent)||0)/100;
+    const sundayPremium=totals.sundayMinutes/60*rate*(Number(state.settings.sundayPercent)||0)/100;
+    const holidayPremium=totals.holidayMinutes/60*rate*(Number(state.settings.holidayPercent)||0)/100;
+    const premiums=nightPremium+sundayPremium+holidayPremium;
+    return {...totals,workedMinutes,normalHours,overtimeMinutes,overtime1Minutes,overtime2Minutes,basePay,overtimePremium,nightPremium,sundayPremium,holidayPremium,premiums,total:basePay+premiums+totals.fees,start,end,type:"custom"};
+  }
   function sumPayObjects(items) {
     const keys=["driveMinutes","otherMinutes","nightMinutes","sundayMinutes","holidayMinutes","fees","workedMinutes","overtimeMinutes","overtime1Minutes","overtime2Minutes","basePay","overtimePremium","nightPremium","sundayPremium","holidayPremium","premiums","total"];
     const out={};keys.forEach(k=>out[k]=0);
@@ -1229,7 +1249,7 @@
     const {start,end}=periodRange(type,key);
     if(type==="week")return `Semaine du ${dateText(start)} au ${dateText(addDays(end,-1))}`;
     const [y,m]=key.split("-").map(Number);
-    return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
+    const label=new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}); return label.charAt(0).toLocaleUpperCase("fr-FR")+label.slice(1);
   }
   function bulletinLines(p,type) {
     const fmtHours=m=>durationText(m);
@@ -1281,6 +1301,7 @@
     const groups=getOperationalWeeks();
     let visible=groups;
     if(filter==="week") visible=groups.slice(-1);
+    if(filter==="custom") { const a=$("#periodStart")?.value,b=$("#periodEnd")?.value; visible=groups.filter(g=>a&&b&&g.amps.some(x=>x.date>=a&&x.date<=b)); }
     if(filter==="month") { const now=new Date(), monthKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`; visible=groups.filter(g=>g.startDate.slice(0,7)===monthKey || g.endDate.slice(0,7)===monthKey); }
     return visible.slice().reverse().map(g=>g.key);
   }
@@ -1330,12 +1351,16 @@
   }
   function renderSummary() {
     const filter=$("#periodFilter")?.value||"all";
+    const rangeBox=$("#customPeriodFields"); if(rangeBox)rangeBox.hidden=filter!=="custom";
     const buckets=getDailyBuckets();
     const amps=sortedAmplitudes();
     const dailyDriveMap=computeDailyDrivingMap(amps).byAmp;
     renderWeeklySummary(filter,buckets,dailyDriveMap);
     let pay;
-    if(filter==="month"){
+    if(filter==="custom"){
+      const a=$("#periodStart")?.value, b=$("#periodEnd")?.value;
+      pay=calculateCustomPeriodPay(a,b,buckets);
+    }else if(filter==="month"){
       const now=new Date(),key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
       pay=calculatePeriodPay("month",key,buckets);
     }else if(filter==="week"){
@@ -1347,6 +1372,10 @@
     }
     let shownAmps=amps;
     const now=new Date();
+    if(filter==="custom"){
+      const a=$("#periodStart")?.value, b=$("#periodEnd")?.value;
+      shownAmps=amps.filter(x=>a&&b&&x.date>=a&&x.date<=b);
+    }
     if(filter==="month"){
       const key=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
       shownAmps=amps.filter(a=>a.date.slice(0,7)===key);
@@ -1542,6 +1571,7 @@
     });
   });
   $("#periodFilter").addEventListener("change",renderSummary);
+  ["periodStart","periodEnd"].forEach(id=>$("#"+id)?.addEventListener("change",renderSummary));
   $$("nav button").forEach(btn=>btn.addEventListener("click",()=>{
     $$("nav button").forEach(b=>b.classList.toggle("active",b===btn));
     $$(".tab").forEach(t=>t.classList.toggle("active",t.id===`tab-${btn.dataset.tab}`));
