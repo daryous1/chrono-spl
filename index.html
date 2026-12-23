@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10233f">
   <meta name="description" content="Suivi des amplitudes, des repos, de la conduite continue, des indemnités et de la paie pour conducteur SPL.">
-  <title>Chrono SPL – Suivi conducteur</title>
+  <title>Chrono SPL – Suivi conducteur · v2.8</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png">
   <style>
@@ -35,6 +35,7 @@
     h2 { font-size:19px;margin:0 0 4px;letter-spacing:-.3px; }
     h3 { font-size:15px;margin:0; }
     .muted { color:var(--muted);font-size:13px; }
+    .save-error { color:#b91c1c !important;font-weight:800; }
     .card { background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:var(--shadow);margin-bottom:14px; }
     .form-grid { display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end; }
     label { display:block;font-size:12px;font-weight:750;color:#475569;margin-bottom:6px; }
@@ -53,14 +54,6 @@
     .period-list { display:grid;gap:12px; }
     details.period-group { background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden; }
     details.month-group { box-shadow:var(--shadow); }
-    details.month-group > summary { font-size:19px;min-height:58px; }
-    details.month-group.month-active > summary { background:#dcfce7;color:#166534; }
-    details.month-group.month-archived > summary { background:#e5e7eb;color:#4b5563; }
-    details.month-group.month-active { border-color:#86efac; }
-    details.month-group.month-archived { border-color:#d1d5db; }
-    details.month-group.month-active > summary::before { color:#15803d; }
-    details.month-group.month-archived > summary::before { color:#6b7280; }
-
     details.week-group { background:#f8fafc;border-color:#e7edf5;margin:10px 12px; }
     .period-group > summary { list-style:none;cursor:pointer;padding:13px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:850; }
     .period-group > summary::-webkit-details-marker { display:none; }
@@ -420,7 +413,6 @@
     <div class="card">
       <h3>Indemnités et frais de déplacement</h3>
       <div class="muted" style="margin:5px 0 12px">Montants modifiables selon ton entreprise et le barème qui t'est applicable.</div>
-      <div class="notice">Les repas midi et soir sont détectés automatiquement lorsqu'une période travaillée chevauche les plages 11 h 30–14 h 30 ou 18 h 30–22 h 30. Le casse-croûte est détecté pour une amplitude commencée avant 5 h avec au moins 3 h de travail. Le découcher reste à cocher manuellement sur chaque amplitude. Ces critères sont indicatifs : adapte les montants et vérifie les conditions de ton barème.</div>
       <div class="settings-grid">
         <div class="setting">
           <label for="mealRate">Indemnité par repas (€)</label>
@@ -453,13 +445,14 @@
     </div>
   </section>
 
-  <div class="footer-note">Chrono SPL · Version 2.7 · Fonctionne hors connexion après installation</div>
+  <div class="footer-note">Chrono SPL · Version 2.8 · Fonctionne hors connexion après installation</div>
 </main>
 <div id="printArea"></div>
 
 <script>
 (() => {
-  const STORAGE_KEY = "chrono-spl-v1";
+  const STORAGE_KEY = "chrono-spl-v2";
+  const LEGACY_STORAGE_KEYS = ["chrono-spl-v1", "chrono-spl-v2"];
   const DEFAULTS = {
     settings: {
       hourlyRate: 12.5,
@@ -542,7 +535,13 @@
   };
   function loadState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("chrono-spl-v2") || localStorage.getItem("chrono-spl-v2-5") || localStorage.getItem("chrono-spl-v2-6");
+      let raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        for (const legacyKey of LEGACY_STORAGE_KEYS) {
+          raw = localStorage.getItem(legacyKey);
+          if (raw) break;
+        }
+      }
       if (!raw) return structuredClone(DEFAULTS);
       const parsed = JSON.parse(raw);
       return {
@@ -558,17 +557,19 @@
   function saveState() {
     const badge = $("#savedStatus");
     try {
-      const serialized=JSON.stringify(state);
-      localStorage.setItem(STORAGE_KEY,serialized);
-      localStorage.setItem("chrono-spl-v2-6",serialized);
-      if (badge) { badge.textContent = "● Enregistré sur cet appareil"; badge.classList.remove("red"); badge.classList.add("green"); }
+      const payload = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, payload);
+      // Vérifie immédiatement que le navigateur a bien conservé les données.
+      if (localStorage.getItem(STORAGE_KEY) !== payload) throw new Error("Écriture non confirmée");
+      if (badge) { badge.textContent = "● Réglages et données enregistrés"; badge.classList.remove("save-error"); }
       return true;
-    } catch (error) {
-      if (badge) { badge.textContent = "⚠ Sauvegarde impossible · exporte tes données"; badge.classList.remove("green"); badge.classList.add("red"); }
-      console.error("Chrono SPL : échec de sauvegarde",error);
+    } catch (err) {
+      if (badge) { badge.textContent = "⚠ Sauvegarde impossible — exporte un fichier JSON"; badge.classList.add("save-error"); }
+      console.error("Chrono SPL : échec de sauvegarde locale", err);
       return false;
     }
   }
+  window.addEventListener("pagehide", () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} });
   function newRow(startTime="") {
     return { id:uid(), startTime, autoStart:true, drive:"", other:"", rest:"" };
   }
@@ -608,39 +609,24 @@
     });
     return { startTs:ampStart, endTs:cursor, drive, other, rest, worked:drive+other, invalid, rows };
   }
-  function automaticAllowances(amp) {
-    // Détection automatique des repas à partir des périodes réellement travaillées.
-    // Les plages sont modifiables dans le code si le barème de l'entreprise diffère.
-    const calc=calcAmplitude(amp);
-    const windows=[
-      {key:"lunch",start:11*60+30,end:14*60+30},
-      {key:"dinner",start:18*60+30,end:22*60+30}
-    ];
-    const hit={lunch:false,dinner:false,snack:false};
-    for(const row of calc.rows) {
-      for(const win of windows) {
-        let cursor=row.driveStartTs;
-        for(const [start,end] of [[row.driveStartTs,row.driveEndTs],[row.otherStartTs,row.otherEndTs]]) {
-          if(end<=start) continue;
-          let t=start;
-          while(t<end) {
-            const d=new Date(t), midnight=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
-            const dayEnd=midnight+86400000;
-            const ws=midnight+win.start*60000, we=midnight+win.end*60000;
-            if(Math.max(t,ws)<Math.min(end,Math.min(we,dayEnd))) hit[win.key]=true;
-            t=Math.min(end,dayEnd);
-          }
-        }
-      }
-      if(row.drive+row.other>=180 && new Date(row.startTs).getHours()<5) hit.snack=true;
-    }
-    return hit;
+  function automaticMealEligibility(amp) {
+    const c = calcAmplitude(amp);
+    const start = new Date(c.startTs), end = new Date(c.endTs);
+    const startMinute = start.getHours()*60 + start.getMinutes();
+    const endMinute = end.getHours()*60 + end.getMinutes();
+    // Conditions strictes demandées : début AVANT et fin APRÈS les bornes.
+    return {
+      lunch: startMinute < (11*60+45) && endMinute > (14*60+15),
+      dinner: startMinute < (18*60+45) && endMinute > (21*60+15)
+    };
   }
   function allowanceTotal(amp) {
-    const a=amp.allowances||{}, automatic=automaticAllowances(amp), s=state.settings;
-    return (automatic.lunch?Number(s.mealRate)||0:0) +
-      (automatic.dinner?Number(s.mealRate)||0:0) +
-      (automatic.snack?Number(s.snackRate)||0:0) +
+    const a=amp.allowances||{};
+    const s=state.settings;
+    const meals=automaticMealEligibility(amp);
+    return (meals.lunch?Number(s.mealRate)||0:0) +
+      (meals.dinner?Number(s.mealRate)||0:0) +
+      (a.snack?Number(s.snackRate)||0:0) +
       (a.overnight?Number(s.overnightRate)||0:0) +
       (Number(a.other)||0);
   }
@@ -884,7 +870,7 @@
   }
   function monthPeriodLabel(key) {
     const [y,m]=key.split("-").map(Number);
-    const label=new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}); return label.charAt(0).toLocaleUpperCase("fr-FR")+label.slice(1);
+    return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
   }
   function getOperationalWeeks(sorted=sortedAmplitudes()) {
     const groups=[]; let current=null, previousEnd=null;
@@ -929,7 +915,7 @@
     const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${restBadgeText(interval)}</span>` : "";
     const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
     const al=amp.allowances||{};
-    const autoAl=automaticAllowances(amp);
+    const meals=automaticMealEligibility(amp);
     return `<details class="amp-card ${locked?"locked":""}" data-amp-card="${amp.id}">
       <summary>
         <div class="amp-summary-main">
@@ -968,10 +954,10 @@
         <div class="allowance-area">
           <h3>Frais de déplacement de cette amplitude</h3>
           <div class="allowance-grid" style="margin-top:8px">
-            <label class="checkline"><input type="checkbox" data-auto-allowance="lunch" ${autoAl.lunch?"checked":""} disabled> Repas midi ${autoAl.lunch?"· calculé":"· non dû"}</label>
-            <label class="checkline"><input type="checkbox" data-auto-allowance="dinner" ${autoAl.dinner?"checked":""} disabled> Repas soir ${autoAl.dinner?"· calculé":"· non dû"}</label>
-            <label class="checkline"><input type="checkbox" data-auto-allowance="snack" ${autoAl.snack?"checked":""} disabled> Casse-croûte ${autoAl.snack?"· calculé":"· non dû"}</label>
-            <label class="checkline"><input type="checkbox" data-allowance="overnight" ${al.overnight?"checked":""} ${locked?"disabled":""}> Découcher (à cocher)</label>
+            <label class="checkline"><input type="checkbox" data-allowance="lunch" ${meals.lunch?"checked":""} disabled> Repas midi · automatique</label>
+            <label class="checkline"><input type="checkbox" data-allowance="dinner" ${meals.dinner?"checked":""} disabled> Repas soir · automatique</label>
+            <label class="checkline"><input type="checkbox" data-allowance="snack" ${al.snack?"checked":""} ${locked?"disabled":""}> Casse-croûte</label>
+            <label class="checkline"><input type="checkbox" data-allowance="overnight" ${al.overnight?"checked":""} ${locked?"disabled":""}> Découcher</label>
           </div>
           <div class="note-row">
             <div>
@@ -1029,8 +1015,8 @@
           <div class="period-content">${cards}</div>
         </details>`;
       }).join("");
-      return `<details class="period-group month-group ${monthArchived?"month-archived":"month-active"}" ${monthIndex===0?"open":""}>
-        <summary><span class="period-summary-main">${esc(monthPeriodLabel(monthKey))}<span class="period-summary-meta">${monthAmps.length} amplitude(s)</span></span>${monthArchived?`<span class="pill neutral">Archivé</span>`:""}</summary>
+      return `<details class="period-group month-group" ${monthIndex===0?"open":""}>
+        <summary><span class="period-summary-main">${esc(monthPeriodLabel(monthKey))}<span class="period-summary-meta">${monthAmps.length} amplitude(s)</span></span>${monthArchived?`<span class="pill green">Archivé</span>`:""}</summary>
         <div class="period-actions">
           <button class="${monthArchived?"secondary":""} small" data-action="${monthArchived?"unarchive-month":"archive-month"}" data-period-key="${monthKey}">${monthArchived?"Réouvrir le mois":"Archiver le mois · paiement reçu"}</button>
           ${monthArchived?`<span class="period-locked-note">Paiement reçu · saisies verrouillées</span>`:""}
@@ -1050,16 +1036,6 @@
       if (!card) return;
       const calc=calcAmplitude(amp);
       const fees=allowanceTotal(amp);
-      const autoAl=automaticAllowances(amp);
-      ["lunch","dinner","snack"].forEach(key=>{
-        const checkbox=card.querySelector(`[data-auto-allowance="${key}"]`);
-        if(checkbox) checkbox.checked=Boolean(autoAl[key]);
-        const label=checkbox?.parentElement;
-        if(label){
-          const names={lunch:"Repas midi",dinner:"Repas soir",snack:"Casse-croûte"};
-          label.lastChild.textContent=` ${names[key]} ${autoAl[key]?"· calculé":"· non dû"}`;
-        }
-      });
       const pay=calc.worked/60*(Number(state.settings.hourlyRate)||0);
       const watch=watchMap.get(amp.id)||{rows:[],max:0};
       const dailyDrive=dailyDriveMap.get(amp.id);
@@ -1291,7 +1267,7 @@
     if(type==="week"){const g=getOperationalWeeks().find(x=>x.key===key);return g?g.label:`Semaine de travail débutant le ${dateText(key)}`;}
     const {start,end}=periodRange(type,key);
     const [y,m]=key.split("-").map(Number);
-    const label=new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"}); return label.charAt(0).toLocaleUpperCase("fr-FR")+label.slice(1);
+    return new Date(y,m-1,1).toLocaleDateString("fr-FR",{month:"long",year:"numeric"});
   }
   function bulletinLines(p,type) {
     const fmtHours=m=>durationText(m);
@@ -1324,7 +1300,6 @@
       ["Majoration nuit",euro(p.nightPremium)],
       ["Majoration dimanche",euro(p.sundayPremium)],
       ["Majoration jours fériés",euro(p.holidayPremium)],
-      ["Indemnités repas / casse-croûte / découcher",euro(p.fees)],
       ["Frais",euro(p.fees)]
     ];
     return `<div class="bulletin-card">
@@ -1352,17 +1327,7 @@
     if(!target)return;
     const keys=summaryWeekKeys(filter,buckets);
     if(!keys.length){target.innerHTML=`<div class="empty">Aucune semaine avec du temps de conduite ou de travail enregistré.</div>`;return;}
-    const weeksByMonth=new Map();
-    keys.forEach(key=>{
-      const g=getOperationalWeeks().find(x=>x.key===key);
-      const monthKey=(g?.startDate||key).slice(0,7);
-      if(!weeksByMonth.has(monthKey)) weeksByMonth.set(monthKey,[]);
-      weeksByMonth.get(monthKey).push(key);
-    });
-    target.innerHTML=[...weeksByMonth.entries()].map(([monthKey,monthKeys],monthIndex)=>{
-      const archived=isPeriodArchived("month",monthKey);
-      const monthTitle=monthPeriodLabel(monthKey);
-      const weekCards=monthKeys.map((key,index)=>{
+    target.innerHTML=keys.map((key,index)=>{
       const current=calculateWeekTotals(key,buckets);
       const operationalGroups=getOperationalWeeks();
       const groupIndex=operationalGroups.findIndex(g=>g.key===key);
@@ -1398,11 +1363,6 @@
             ${dayRows}
           </div>
         </div>
-      </details>`;
-      }).join("");
-      return `<details class="period-group month-group ${archived?"month-archived":"month-active"}" ${monthIndex===0?"open":""}>
-        <summary><span class="period-summary-main">${esc(monthTitle)}<span class="period-summary-meta">${monthKeys.length} semaine(s)</span></span>${archived?`<span class="pill neutral">Archivé</span>`:""}</summary>
-        <div class="period-content">${weekCards}</div>
       </details>`;
     }).join("");
   }
@@ -1524,10 +1484,10 @@
       if(!row)return;
       if(field==="startTime"){row.startTime=el.value;row.autoStart=false;}
       else row[field]=el.value;
-      saveState();refreshCards();
+      saveState();refreshCards();renderSummary();renderBulletins();
     }
     const allowance=el.dataset.allowance;
-    if(allowance==="other"){amp.allowances ||= {}; amp.allowances.other=el.value;saveState();refreshCards();renderSummary();renderBulletins();}
+    if(allowance==="other"){amp.allowances.other=el.value;saveState();refreshCards();renderSummary();renderBulletins();}
   });
   $("#amplitudeList").addEventListener("change",e=>{
     const el=e.target;
@@ -1537,7 +1497,7 @@
     if(!amp)return;
     const allowance=el.dataset.allowance;
     if(allowance&&allowance!=="other"){
-      amp.allowances ||= {};
+      if(allowance==="lunch"||allowance==="dinner") return;
       amp.allowances[allowance]=el.checked;saveState();refreshCards();renderSummary();renderBulletins();return;
     }
     if(el.classList.contains("duration-input")){
@@ -1601,11 +1561,13 @@
     });
   });
   ["nightStart","nightEnd","extraHolidayDates"].forEach(id=>{
-    $("#"+id).addEventListener("input",e=>{
-      state.settings[id]=e.target.value;
-      saveState();renderSummary();renderBulletins();
-    });
+    const el=$("#"+id);
+    const persist=e=>{ state.settings[id]=e.target.value; saveState(); renderSummary(); renderBulletins(); };
+    el.addEventListener("input",persist); el.addEventListener("change",persist);
   });
+  numericSettings.forEach(id=>$("#"+id).addEventListener("change",e=>{
+    state.settings[id]=Math.max(0,Number(e.target.value)||0); saveState(); renderAll();
+  }));
   $("#periodFilter").addEventListener("change",()=>{const box=$("#customPeriodFields");if(box)box.style.display=$("#periodFilter").value==="custom"?"grid":"none";renderSummary();});
   ["#periodStart","#periodEnd"].forEach(sel=>$(sel)?.addEventListener("change",renderSummary));
   $$("nav button").forEach(btn=>btn.addEventListener("click",()=>{
