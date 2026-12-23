@@ -1,4 +1,4 @@
-const CACHE_NAME = "chrono-spl-v2-6-v2.8";
+const CACHE_NAME = "chrono-spl-v2-5";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)));
