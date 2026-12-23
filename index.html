@@ -602,8 +602,8 @@
     const c=calcAmplitude(amp);
     const start=new Date(c.startTs), end=new Date(c.endTs);
     const startMin=start.getHours()*60+start.getMinutes(), endMin=end.getHours()*60+end.getMinutes();
-    const lunch=startMin<11*60+45 && (endMin>14*60+15 || end.getDate()>start.getDate());
-    const dinner=startMin<18*60+45 && (endMin>21*60+15 || end.getDate()>start.getDate());
+    const lunch=startMin<=11*60+45 && (endMin>=14*60+15 || end.getDate()>start.getDate());
+    const dinner=startMin<=18*60+45 && (endMin>=21*60+15 || end.getDate()>start.getDate());
     const s=state.settings;
     return (lunch?Number(s.mealRate)||0:0) +
       (dinner?Number(s.mealRate)||0:0) +
