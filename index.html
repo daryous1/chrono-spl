@@ -285,7 +285,7 @@
       </div>
       <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
     </div>
-    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu. La conduite journalière est suivie à 9 h, avec 10 h au maximum deux fois par semaine. Une alerte rouge apparaît si l'amplitude dépasse 15 h (seuil de surveillance ; le maximum applicable dépend aussi du repos pris).</div>
+    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu. Les pauses de conduite de 45 min comptent aussi dans les pauses de travail : 15 min avant 6 h de travail, puis 45 min cumulées (3 × 15 min possibles) avant 9 h. La conduite journalière est suivie à 9 h, avec 10 h au maximum deux fois par semaine. Le temps de service est limité à 12 h en journée et 10 h lorsqu'une période de travail de nuit est effectuée. Une alerte rouge apparaît si l'amplitude dépasse 15 h (seuil de surveillance ; le maximum applicable dépend aussi du repos pris).</div>
     <div id="amplitudeList" class="amplitude-list"></div>
   </section>
 
@@ -451,7 +451,7 @@
     </div>
   </section>
 
-  <div class="footer-note">Chrono SPL · Version 2.3 · Fonctionne hors connexion après installation</div>
+  <div class="footer-note">Chrono SPL · Version 2.6 · Fonctionne hors connexion après installation</div>
 </main>
 <div id="printArea"></div>
 
@@ -602,8 +602,8 @@
     const c=calcAmplitude(amp);
     const start=new Date(c.startTs), end=new Date(c.endTs);
     const startMin=start.getHours()*60+start.getMinutes(), endMin=end.getHours()*60+end.getMinutes();
-    const lunch=startMin<=11*60+45 && (endMin>=14*60+15 || end.getDate()>start.getDate());
-    const dinner=startMin<=18*60+45 && (endMin>=21*60+15 || end.getDate()>start.getDate());
+    const lunch=startMin<11*60+45 && (endMin>14*60+15 || end.getDate()>start.getDate());
+    const dinner=startMin<18*60+45 && (endMin>21*60+15 || end.getDate()>start.getDate());
     const s=state.settings;
     return (lunch?Number(s.mealRate)||0:0) +
       (dinner?Number(s.mealRate)||0:0) +
@@ -700,6 +700,64 @@
     });
     return {periods,byAmp};
   }
+  function computeWorkBreakMap(sorted) {
+    const periods=[];
+    let active=null, previousEnd=null;
+    sorted.forEach(amp=>{
+      const calc=calcAmplitude(amp);
+      if(active && previousEnd!==null && calc.startTs-previousEnd>=9*60*60000){
+        periods.push(active); active=null;
+      }
+      if(!active) active={ampIds:[],segments:[]};
+      active.ampIds.push(amp.id);
+      calc.rows.forEach(row=>{
+        active.segments.push({type:"break",minutes:Math.max(0,(row.startTs-(active.cursorTs??calc.startTs))/60000)});
+        active.segments.push({type:"work",minutes:row.drive+row.other});
+        active.segments.push({type:"break",minutes:row.rest});
+        active.cursorTs=row.endTs;
+      });
+      previousEnd=calc.endTs;
+    });
+    if(active)periods.push(active);
+    const byAmp=new Map();
+    periods.forEach(period=>{
+      let worked=0, qualifyingBreak=0, firstBreak=false, failed6=false, failed9=false;
+      period.segments.forEach(segment=>{
+        if(segment.type==="break"){
+          const mins=segment.minutes;
+          if(mins>=15){
+            qualifyingBreak+=mins;
+            if(worked<360) firstBreak=true;
+          }
+        } else {
+          const before=worked;
+          worked+=segment.minutes;
+          if(before<360 && worked>=360 && !firstBreak) failed6=true;
+          if(before<540 && worked>=540 && qualifyingBreak<45) failed9=true;
+        }
+      });
+      period.workedMinutes=worked;
+      period.qualifyingBreakMinutes=qualifyingBreak;
+      period.break6Missing=failed6;
+      period.break9Missing=failed9;
+      period.breakViolation=failed6||failed9;
+      period.ampIds.forEach((id,index)=>byAmp.set(id,{...period,showBadge:index===period.ampIds.length-1}));
+    });
+    return {periods,byAmp};
+  }
+  function workBreakBadge(period) {
+    if(!period||!period.showBadge)return "";
+    if(period.breakViolation){
+      const issues=[];
+      if(period.break6Missing)issues.push("15 min avant 6 h non respectées");
+      if(period.break9Missing)issues.push("45 min avant 9 h non respectées");
+      return `<span class="pill red" title="${issues.join(" · ")}">Pause travail insuffisante</span>`;
+    }
+    if(period.workedMinutes>=540)return `<span class="pill green">Pauses travail conformes · ${durationText(period.qualifyingBreakMinutes)}</span>`;
+    if(period.workedMinutes>=360)return `<span class="pill green">Pause 6 h conforme</span>`;
+    return "";
+  }
+
   function serviceLimitBadge(period) {
     if(!period||!period.showBadge||!period.overLimit)return "";
     return `<span class="pill red">Dépassement temps de service · ${durationText(period.workMinutes)} / ${durationText(period.limitMinutes)}</span>`;
@@ -893,6 +951,7 @@
     const ampWatch=watchMap.get(amp.id)||{max:0};
     const dailyDrive=dailyDriveMap.get(amp.id);
     const servicePeriod=computeDailyServiceMap(sorted).byAmp.get(amp.id);
+    const workBreakPeriod=computeWorkBreakMap(sorted).byAmp.get(amp.id);
     const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${restBadgeText(interval)}</span>` : "";
     const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
     const al=amp.allowances||{};
@@ -912,6 +971,7 @@
           ${dailyDriveBadge(dailyDrive)}
           ${amplitudeLimitBadge(calc)}
           ${serviceLimitBadge(servicePeriod)}
+          ${workBreakBadge(workBreakPeriod)}
           <span class="pill neutral" data-summary-fees>${euro(fees)} frais</span>
           <span class="pill neutral" data-summary-pay>${euro(pay)} base</span>
         </div>
