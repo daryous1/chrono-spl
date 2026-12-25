@@ -189,6 +189,7 @@
       .table-wrap .row-actions { margin:0;gap:2px; }
       .table-wrap .row-actions button { padding:4px 7px;font-size:11px; }
       .table-wrap .drive-watch { margin:0;font-size:10px;grid-column:3;text-align:right; }
+      .table-wrap .drive-watch[data-break-watch] { grid-column:1/-1;text-align:left; }
       .period-group > summary { padding:11px 10px;gap:6px;font-size:13px; }
       .period-summary-meta { display:block;margin:3px 0 0;font-size:10px; }
       .period-actions { padding:0 9px 9px 25px; }
@@ -285,7 +286,7 @@
       </div>
       <span id="savedStatus" class="pill green">● Enregistré sur cet appareil</span>
     </div>
-    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu. La conduite journalière est suivie à 9 h, avec 10 h au maximum deux fois par semaine. Une alerte rouge apparaît si l'amplitude dépasse 15 h (seuil de surveillance ; le maximum applicable dépend aussi du repos pris).</div>
+    <div class="notice">Le suivi 4h30 est calculé à partir des pauses/repos saisis dans les lignes. Une pause d'au moins 45 min remet le compteur à zéro ; le fractionnement 15 min puis 30 min est également reconnu. La conduite journalière est suivie à 9 h, avec 10 h au maximum deux fois par semaine. Une alerte rouge apparaît si l'amplitude dépasse 15 h (seuil de surveillance ; le maximum applicable dépend aussi du repos pris). Temps de travail : 12 h maximum, 10 h en cas de travail entre 00 h et 05 h. Pauses de travail à prendre avant 6 h et avant 9 h de travail ; les pauses de conduite comptent.</div>
     <div id="amplitudeList" class="amplitude-list"></div>
   </section>
 
@@ -384,6 +385,18 @@
     </div>
 
     <div class="card">
+      <h3>Temps de travail et pauses</h3>
+      <div class="settings-grid" style="margin-top:12px">
+        <div class="setting">
+          <label for="breakAfter6">Pause exigée au-delà de 6 h de travail (minutes)</label>
+          <input id="breakAfter6" type="number" min="15" max="45" step="15">
+          <div class="muted">30 min selon l'art. L3312-2 du Code des transports. Au-delà de 9 h : 45 min. Fractions d'au moins 15 min.</div>
+        </div>
+      </div>
+      <div class="notice">Limite de travail par journée : 12 h, ou 10 h si une partie du travail se situe entre 00 h et 05 h. La plage de nuit ci-dessous ne sert qu'à la majoration de paie.</div>
+    </div>
+
+    <div class="card">
       <h3>Majoration de nuit, dimanche et jours fériés</h3>
       <div class="settings-grid" style="margin-top:12px">
         <div class="setting">
@@ -451,7 +464,7 @@
     </div>
   </section>
 
-  <div class="footer-note">Chrono SPL · Version 2.3 · Fonctionne hors connexion après installation</div>
+  <div class="footer-note">Chrono SPL · Version 2.6 · Fonctionne hors connexion après installation</div>
 </main>
 <div id="printArea"></div>
 
@@ -465,6 +478,7 @@
       overtimeFirstTierHoursWeek: 8,
       overtimeTier1Percent: 25,
       overtimeTier2Percent: 50,
+      breakAfter6: 30,
       nightStart: "21:00",
       nightEnd: "06:00",
       nightPercent: 0,
@@ -602,8 +616,8 @@
     const c=calcAmplitude(amp);
     const start=new Date(c.startTs), end=new Date(c.endTs);
     const startMin=start.getHours()*60+start.getMinutes(), endMin=end.getHours()*60+end.getMinutes();
-    const lunch=startMin<=11*60+45 && (endMin>=14*60+15 || end.getDate()>start.getDate());
-    const dinner=startMin<=18*60+45 && (endMin>=21*60+15 || end.getDate()>start.getDate());
+    const lunch=startMin<11*60+45 && (endMin>14*60+15 || end.getDate()>start.getDate());
+    const dinner=startMin<18*60+45 && (endMin>21*60+15 || end.getDate()>start.getDate());
     const s=state.settings;
     return (lunch?Number(s.mealRate)||0:0) +
       (dinner?Number(s.mealRate)||0:0) +
@@ -679,30 +693,99 @@
     return {periods,byAmp,extensionsByWeek};
   }
 
+  // Limite de 10 h : travail entre 00 h et 05 h (art. L3312-1). Distinct de la plage de majoration de paie.
+  function touchesLegalNight(startTs,endTs) {
+    if(endTs<=startTs)return false;
+    for(let d=new Date(dayStart(startTs));d.getTime()<endTs;d.setDate(d.getDate()+1)){
+      const five=new Date(d.getFullYear(),d.getMonth(),d.getDate(),5,0).getTime();
+      if(startTs<five&&endTs>d.getTime())return true;
+    }
+    return false;
+  }
+  // Pauses du temps de travail : toute interruption d'au moins 15 min (repos saisi, pause de conduite,
+  // trou entre deux activités) compte. La pause exigée doit précéder le seuil de 6 h puis de 9 h.
+  function analyseWorkBreaks(segments,workMinutes) {
+    const first=Number(state.settings.breakAfter6)||30;
+    const required=workMinutes>9*60?45:workMinutes>6*60?first:0;
+    let worked=0,taken=0,continuous=0,previousEnd=null;
+    const thresholds=[{hours:6,need:first},{hours:9,need:45}], issues=[];
+    let continuousIssue=null;
+    segments.forEach(seg=>{
+      if(previousEnd!==null){
+        const gap=Math.round((seg.start-previousEnd)/60000);
+        if(gap>=15){taken+=gap;continuous=0;}
+      }
+      const length=Math.round((seg.end-seg.start)/60000);
+      thresholds.forEach(t=>{
+        const limit=t.hours*60;
+        if(worked<=limit&&worked+length>limit&&taken<t.need)
+          issues.push({hours:t.hours,need:t.need,taken,atTs:seg.start+(limit-worked)*60000,ampId:seg.ampId,row:seg.row});
+      });
+      if(!continuousIssue&&continuous<=360&&continuous+length>360)
+        continuousIssue={atTs:seg.start+(360-continuous)*60000,ampId:seg.ampId,row:seg.row};
+      worked+=length;continuous+=length;previousEnd=seg.end;
+    });
+    // Signalée seulement si aucune alerte de seuil n'explique déjà le problème.
+    if(continuousIssue&&!issues.length)issues.push({...continuousIssue,continuous:true});
+    let breakTotal=0;
+    for(let i=1;i<segments.length;i++){
+      const gap=Math.round((segments[i].start-segments[i-1].end)/60000);
+      if(gap>=15)breakTotal+=gap;
+    }
+    return {required,taken:breakTotal,issues};
+  }
   function computeDailyServiceMap(sorted) {
     const periods=[]; let active=null, previousEnd=null;
     sorted.forEach(amp=>{
       const calc=calcAmplitude(amp);
       if(active && previousEnd!==null && calc.startTs-previousEnd>=9*60*60000){periods.push(active);active=null;}
-      if(!active)active={startDate:amp.date,workMinutes:0,nightMinutes:0,ampIds:[]};
+      if(!active)active={startDate:amp.date,workMinutes:0,night:false,segments:[],ampIds:[]};
       active.workMinutes+=calc.worked;
       calc.rows.forEach(row=>{
-        active.nightMinutes+=nightOverlapMinutes(row.driveStartTs,row.driveEndTs)+nightOverlapMinutes(row.otherStartTs,row.otherEndTs);
+        [[row.driveStartTs,row.driveEndTs],[row.otherStartTs,row.otherEndTs]].forEach(([start,end])=>{
+          if(end<=start)return;
+          active.segments.push({start,end,ampId:amp.id,row:row.index});
+          if(touchesLegalNight(start,end))active.night=true;
+        });
       });
       active.ampIds.push(amp.id); previousEnd=calc.endTs;
     });
     if(active)periods.push(active);
     const byAmp=new Map();
     periods.forEach(period=>{
-      period.limitMinutes=period.nightMinutes>0?10*60:12*60;
+      period.limitMinutes=period.night?10*60:12*60;
       period.overLimit=period.workMinutes>period.limitMinutes;
+      period.segments.sort((a,b)=>a.start-b.start);
+      period.breaks=analyseWorkBreaks(period.segments,period.workMinutes);
       period.ampIds.forEach((id,index)=>byAmp.set(id,{...period,showBadge:index===period.ampIds.length-1}));
     });
     return {periods,byAmp};
   }
-  function serviceLimitBadge(period) {
-    if(!period||!period.showBadge||!period.overLimit)return "";
-    return `<span class="pill red">Dépassement temps de service · ${durationText(period.workMinutes)} / ${durationText(period.limitMinutes)}</span>`;
+  const hoursShort = mins => durationText(mins).replace(/^0(?=\d)/,"");
+  function breakIssueText(issue) {
+    return issue.continuous
+      ? `Plus de 6 h de travail sans pause (à ${timeText(issue.atTs)})`
+      : `Pause manquante avant ${issue.hours} h de travail (à ${timeText(issue.atTs)}) · ${issue.taken}/${issue.need} min`;
+  }
+  function serviceBadges(period) {
+    if(!period)return "";
+    let html="";
+    if(period.showBadge&&period.overLimit)
+      html+=`<span class="pill red" data-service-badge>Dépassement travail ${period.night?"de nuit":"de jour"} · ${hoursShort(period.workMinutes)} / ${period.limitMinutes/60} h</span>`;
+    if(period.showBadge&&period.breaks.issues.length)
+      html+=`<span class="pill red" data-service-badge>Pause de travail manquante</span>`;
+    return html;
+  }
+  function rowBreakText(period,ampId,row) {
+    return (period?.breaks.issues||[]).filter(i=>i.ampId===ampId&&i.row===row).map(breakIssueText).join(" · ");
+  }
+  function serviceMetrics(period) {
+    if(!period)return {limit:"–",breaks:"–"};
+    const b=period.breaks;
+    return {
+      limit:`${period.limitMinutes/60} h ${period.night?"(nuit)":"(jour)"}`,
+      breaks:b.required?`${b.taken} / ${b.required} min`:`${b.taken} min`
+    };
   }
   function buildRestIntervals(sorted) {
     const intervals=[];
@@ -873,7 +956,7 @@
     return `Semaine du ${dateText(key)} au ${dateText(addDays(key,6))}`;
   }
 
-  function rowHtml(amp,row,index,calc,watch,locked=false) {
+  function rowHtml(amp,row,index,calc,watch,locked=false,period=null) {
     const rcalc=calc.rows[index];
     const startValue = row.autoStart!==false ? rcalc.startClock : (row.startTime||rcalc.startClock);
     const w=driveWatchText(watch);
@@ -882,7 +965,7 @@
       <td><input aria-label="Durée de conduite" class="duration-input" type="text" inputmode="decimal" placeholder="00.00" pattern="\\d{1,3}[.:,][0-5]\\d" data-field="drive" data-row="${index}" data-focus-key="${amp.id}-${index}-drive" value="${esc(row.drive)}" ${locked?"disabled":""}></td>
       <td><input aria-label="Durée des autres tâches" class="duration-input" type="text" inputmode="decimal" placeholder="00.00" pattern="\\d{1,3}[.:,][0-5]\\d" data-field="other" data-row="${index}" data-focus-key="${amp.id}-${index}-other" value="${esc(row.other)}" ${locked?"disabled":""}></td>
       <td><input aria-label="Durée de repos" class="duration-input" type="text" inputmode="decimal" placeholder="00.00" pattern="\\d{1,3}[.:,][0-5]\\d" data-field="rest" data-row="${index}" data-focus-key="${amp.id}-${index}-rest" value="${esc(row.rest)}" ${locked?"disabled":""}></td>
-      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne" ${locked?"disabled":""}>×</button></span><span class="drive-watch ${w.status}" data-drive-watch="${index}">${w.text}</span></td>
+      <td class="end-cell"><span class="end-time">${rcalc.endClock}</span><span class="row-actions"><button class="secondary small" data-action="remove-row" data-row="${index}" title="Supprimer cette ligne" ${locked?"disabled":""}>×</button></span><span class="drive-watch ${w.status}" data-drive-watch="${index}">${w.text}</span><span class="drive-watch red" data-break-watch="${index}">${rowBreakText(period,amp.id,index)}</span></td>
     </tr>`;
   }
   function cardHtml(amp,index,sorted,watchMap,dailyDriveMap,locked=false) {
@@ -894,7 +977,7 @@
     const dailyDrive=dailyDriveMap.get(amp.id);
     const servicePeriod=computeDailyServiceMap(sorted).byAmp.get(amp.id);
     const restBadge=interval ? `<span class="pill ${pillClass(interval.status)} rest-badge">${restBadgeText(interval)}</span>` : "";
-    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked)).join("");
+    const rows=(amp.rows||[]).map((r,i)=>rowHtml(amp,r,i,calc,ampWatch.rows?.[i],locked,servicePeriod)).join("");
     const al=amp.allowances||{};
     const ampStart=dateTime(amp.date,amp.startTime), ampEnd=calc.endTs;
     const sm=new Date(ampStart).getHours()*60+new Date(ampStart).getMinutes(), em=new Date(ampEnd).getHours()*60+new Date(ampEnd).getMinutes();
@@ -911,7 +994,7 @@
           ${ampWatchBadge(ampWatch)}
           ${dailyDriveBadge(dailyDrive)}
           ${amplitudeLimitBadge(calc)}
-          ${serviceLimitBadge(servicePeriod)}
+          ${serviceBadges(servicePeriod)}
           <span class="pill neutral" data-summary-fees>${euro(fees)} frais</span>
           <span class="pill neutral" data-summary-pay>${euro(pay)} base</span>
         </div>
@@ -934,6 +1017,8 @@
           <div class="mini-metric"><span>Repos dans l'amplitude</span><strong data-metric="rest">${durationText(calc.rest)}</strong></div>
           <div class="mini-metric"><span>Temps travaillé</span><strong data-metric="worked">${durationText(calc.worked)}</strong></div>
           <div class="mini-metric"><span>Maximum continu</span><strong data-metric="driveMax">${durationText(ampWatch.max)}</strong></div>
+          <div class="mini-metric"><span>Limite de travail du jour</span><strong data-metric="workLimit">${serviceMetrics(servicePeriod).limit}</strong></div>
+          <div class="mini-metric"><span>Pauses de travail prises / exigées</span><strong data-metric="workBreaks">${serviceMetrics(servicePeriod).breaks}</strong></div>
         </div>
         <div class="allowance-area">
           <h3>Frais de déplacement de cette amplitude</h3>
@@ -1015,6 +1100,7 @@
     const watchMap=computeDrivingWatch(sorted);
     const dailyDriveData=computeDailyDrivingMap(sorted);
     const dailyDriveMap=dailyDriveData.byAmp;
+    const serviceMap=computeDailyServiceMap(sorted).byAmp;
     sorted.forEach((amp,index)=>{
       const card=document.querySelector(`[data-amp-card="${amp.id}"]`);
       if (!card) return;
@@ -1056,6 +1142,14 @@
       });
       const maxEl=card.querySelector('[data-metric="driveMax"]');
       if(maxEl)maxEl.textContent=durationText(watch.max);
+      const period=serviceMap.get(amp.id);
+      card.querySelectorAll("[data-service-badge]").forEach(el=>el.remove());
+      card.querySelector(".amp-summary-right")?.insertAdjacentHTML("beforeend",serviceBadges(period));
+      const limitEl=card.querySelector('[data-metric="workLimit"]');
+      if(limitEl)limitEl.textContent=serviceMetrics(period).limit;
+      const breakEl=card.querySelector('[data-metric="workBreaks"]');
+      if(breakEl)breakEl.textContent=serviceMetrics(period).breaks;
+      card.querySelectorAll("[data-break-watch]").forEach(el=>{el.textContent=rowBreakText(period,amp.id,Number(el.dataset.breakWatch));});
       const invalid=card.querySelector("[data-invalid-note]");
       if (invalid) invalid.textContent=calc.invalid?"Format invalide : utilise HH.MM (ex. 01.25).":"";
       calc.rows.forEach((r,i)=>{
@@ -1392,6 +1486,9 @@
       const d=dailyDriveMap.get(a.id);
       if(d?.showBadge){maxDailyDriving=Math.max(maxDailyDriving,d.driveMinutes);if(d.usesExtension)dailyExtensions++;if(d.overLimit)dailyOverruns++;}
     });
+    const servicePeriods=computeDailyServiceMap(amps).periods.filter(p=>p.ampIds.some(id=>shownAmps.some(a=>a.id===id)));
+    const workOver=servicePeriods.filter(p=>p.overLimit).length;
+    const breakMissing=servicePeriods.filter(p=>p.breaks.issues.length).length;
     const cards=[
       ["Conduite",durationText(pay.driveMinutes),"Temps de conduite saisi"],
       ["Autres tâches",durationText(pay.otherMinutes),"Chargement, déchargement, travail"],
@@ -1399,6 +1496,8 @@
       ["Heures supplémentaires",durationText(pay.overtimeMinutes),"Selon le seuil réglé"],
       ["Conduite continue max",durationText(maxContinuous),`${overruns} dépassement(s) de 4h30 détecté(s)`],
       ["Conduite journalière max",durationText(maxDailyDriving),`${dailyExtensions} extension(s) au-delà de 9 h · ${dailyOverruns} dépassement(s)`],
+      ["Dépassements 10 h / 12 h",String(workOver),"Journées au-delà de la limite de travail"],
+      ["Pauses de travail manquantes",String(breakMissing),"Journées avec une pause absente ou tardive"],
       ["Paie de base",euro(pay.basePay),"Toutes les heures travaillées au taux horaire"],
       ["Majorations heures supp.",euro(pay.overtimePremium),"Complément sur les heures supplémentaires"],
       ["Majoration de nuit",euro(pay.nightPremium),`${durationText(pay.nightMinutes)} de nuit`],
@@ -1557,7 +1656,7 @@
     if(btn)printBulletin(btn.dataset.printType,btn.dataset.printKey);
   });
 
-  const numericSettings=["hourlyRate","normalHoursMonth","overtimeFirstTierHoursWeek","overtimeTier1Percent","overtimeTier2Percent","nightPercent","sundayPercent","holidayPercent","mealRate","overnightRate","snackRate"];
+  const numericSettings=["hourlyRate","normalHoursMonth","overtimeFirstTierHoursWeek","overtimeTier1Percent","overtimeTier2Percent","nightPercent","sundayPercent","holidayPercent","breakAfter6","mealRate","overnightRate","snackRate"];
   numericSettings.forEach(id=>{
     $("#"+id).addEventListener("input",e=>{
       state.settings[id]=Math.max(0,Number(e.target.value)||0);

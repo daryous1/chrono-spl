@@ -1,4 +1,4 @@
-# Chrono SPL – PWA version 2.4
+# Chrono SPL – PWA version 2.6
 
 ## Contenu
 - `index.html` : application
@@ -10,6 +10,11 @@
 Une PWA doit être servie depuis une adresse HTTPS (ou depuis `localhost` pour les tests).
 Tu peux publier le contenu de ce dossier sur GitHub Pages, Netlify ou un autre hébergement HTTPS.
 Ensuite, ouvre l'adresse depuis Chrome/Edge/Opera et utilise le menu du navigateur « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+
+## Nouveautés de la version 2.6
+- Temps de travail par journée : 12 h maximum, 10 h si une partie du travail se situe entre 00 h et 05 h (indépendamment de la plage de nuit utilisée pour la paie).
+- Pauses de travail : au moins 30 min (réglable) avant de dépasser 6 h, 45 min au total avant de dépasser 9 h, en fractions d'au moins 15 min. Les pauses de conduite comptent. Plus de 6 h d'affilée sans pause est aussi signalé.
+- Les alertes de temps de travail se mettent à jour pendant la saisie.
 
 ## Nouveautés de la version 2.4
 - Dans chaque ligne de journée de la page « Saisie chrono », la mention « Fin estimée » est remplacée par trois durées au format `HH:MM` : amplitude, conduite et travail (conduite + autres tâches).
